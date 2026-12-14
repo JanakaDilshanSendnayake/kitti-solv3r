@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solv3R on KITTI</title>
+<meta name="description" content="Drive through monocular 3D reconstructions of KITTI odometry sequences made with Solv3R.">
+<link rel="stylesheet" href="assets/viewer.css?v=3">
+<script type="importmap">
+{"imports":{"three":"./assets/three/three.module.min.js","three/addons/":"./assets/three/"}}
+</script>
+</head>
+<body>
+<canvas id="gl" aria-label="3D reconstruction"></canvas>
+
+<!-- sequence picker (landing page) -->
+<section id="picker" class="hidden" aria-labelledby="pk-title">
+  <div class="pk-wrap">
+    <header class="pk-head">
+      <h1 id="pk-title">Solv3R on KITTI odometry</h1>
+      <p>Drive-through 3D reconstructions of KITTI odometry sequences from a <b>single colour camera</b>, made with
+        <a href="https://github.com/ubc-vision/solv3r" target="_blank" rel="noopener">Solv3R</a>. Every 2nd frame is solved in
+        overlapping 32-view windows that are joined into one map, then aligned to the KITTI ground truth so distances are in metres.
+        No lidar, no stereo and no loop closure are used.</p>
+    </header>
+    <div id="pk-grid" class="pk-grid" role="list"></div>
+    <p id="pk-msg" class="note"></p>
+    <footer class="pk-foot">
+      Images and ground truth: <a href="https://www.cvlibs.net/datasets/kitti/" target="_blank" rel="noopener">KITTI Vision Benchmark</a>
+      (Geiger, Lenz, Urtasun, CVPR 2012), CC BY-NC-SA 3.0. Model: Solv3R (<a href="https://arxiv.org/abs/2611.02857" target="_blank" rel="noopener">arXiv:2611.02857</a>),
+      weights for non-commercial use. Rendering: three.js. Non-commercial research demo.
+      Code: <a href="https://github.com/JanakaDilshanSendnayake/kitti-solv3r/tree/kitti-drive/kitti" target="_blank" rel="noopener">kitti/ on GitHub</a>.
+    </footer>
+  </div>
+</section>
+
+<div id="loading" class="hidden"><div><div class="spin"></div><p id="load-msg">Loading…</p><p class="note" id="load-sub"></p></div></div>
+
+<div id="ui" class="hidden">
+<div id="top">
+  <div id="brand" class="glass">
+    <button id="btn-seqs" class="link-btn" title="All sequences" aria-label="Back to all sequences">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    </button>
+    <div class="brand-text"><h1 id="title"></h1><p id="subtitle"></p></div>
+  </div>
+  <div id="modes" class="glass" role="toolbar" aria-label="Camera mode">
+    <span class="seg-label">In car</span>
+    <div class="seg">
+      <button data-view="driver" title="Driver's seat (1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4 12h6M14 12h6M12 14v6"/></svg><span class="lbl">Driver</span></button>
+      <button data-view="chase" title="Chase camera behind the car (2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 16l2-5h10l2 5"/><rect x="3" y="16" width="18" height="4" rx="1"/><path d="M12 3v5M9 6l3 2 3-2"/></svg><span class="lbl">Chase</span></button>
+      <button data-view="top" title="Follow from above (3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="5" width="8" height="14" rx="2"/><path d="M12 1v3M12 20v3"/></svg><span class="lbl">Top</span></button>
+    </div>
+    <span class="seg-label">Outside</span>
+    <div class="seg">
+      <button data-view="orbit" title="Step out and orbit the scene (4 / Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="4"/><circle cx="12" cy="12" r="2.5"/><path d="M19 8l2-1-1 3"/></svg><span class="lbl">Orbit</span></button>
+      <button data-view="fly" title="Fly freely: WASD + Q/E, drag to look (5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16l20-8-8 12-2-6-10 2z"/></svg><span class="lbl">Fly</span></button>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="btn-help" title="Controls (H)" aria-label="Controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+  <button class="icon-btn" id="btn-panel" title="Settings (P)" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+</div>
+
+<aside id="panel" class="glass hidden" aria-label="Settings">
+  <h2>Points</h2>
+  <div class="row"><label for="psize">Point size</label><input id="psize" type="range" min="0.01" max="0.4" step="0.005" value="0.07"><output id="psize-o"></output></div>
+  <div class="row"><label for="cmode">Colour</label><select id="cmode"><option value="0">Photo</option><option value="1">Height</option><option value="2">Distance to car</option><option value="3">Frame (time)</option></select></div>
+  <div class="row"><label for="reveal">Show</label><select id="reveal"><option value="0">Whole map</option><option value="1">Build as you drive</option><option value="2">Nearby frames only</option></select></div>
+  <div class="row" id="win-row"><label for="win">Window</label><input id="win" type="range" min="1" max="100" step="1" value="15"><output id="win-o"></output></div>
+  <div class="row"><label for="fog">Haze</label><input id="fog" type="range" min="0" max="0.03" step="0.001" value="0.006"><output id="fog-o"></output></div>
+  <div class="row"><label for="detail">Detail range</label><input id="detail" type="range" min="1" max="8" step="1" value="3"><output id="detail-o"></output></div>
+  <div class="checks"><label><input type="checkbox" id="hilite" checked> Current frame</label><label><input type="checkbox" id="smooth" checked> Smooth ride</label></div>
+
+  <h2>Scene</h2>
+  <div class="checks">
+    <label><input type="checkbox" id="show-car" checked> Car</label>
+    <label><input type="checkbox" id="show-path" checked> <span class="swatch" style="background:var(--accent)"></span>Est. path</label>
+    <label><input type="checkbox" id="show-frustums"> Cameras</label>
+    <label><input type="checkbox" id="show-mini" checked> Mini-map</label>
+    <label><input type="checkbox" id="show-pip" checked> Camera image</label>
+    <label><input type="checkbox" id="loop"> Loop drive</label>
+  </div>
+  <div class="row" id="gt-row"><label for="gt-mode"><span class="swatch" style="background:var(--gt)"></span> True path</label>
+    <select id="gt-mode" title="The KITTI ground-truth route (G)"><option value="outside" selected>Outside the car</option>
+      <option value="always">Always</option><option value="never">Never</option></select></div>
+  <p class="note">In the car, both routes fade out ~300 m away: on long drives the estimate drifts in height, so distant
+    parts of the route would float above or below the map.</p>
+
+  <h2>Camera</h2>
+  <div class="row"><label for="fov">Field of view</label><input id="fov" type="range" min="30" max="110" step="1" value="70"><output id="fov-o"></output></div>
+  <div class="row"><label for="flyspeed">Fly speed</label><input id="flyspeed" type="range" min="2" max="150" step="1" value="20"><output id="flyspeed-o"></output></div>
+
+  <h2>Accuracy of this sequence</h2>
+  <div id="scores"></div>
+</aside>
+
+<div id="pip" class="glass"><img id="pip-img" alt="Camera image at the current frame"><div class="cap"><span id="pip-l"></span><span id="pip-r"></span></div></div>
+<div id="mini" class="glass"><canvas id="mini-c" width="220" height="220" aria-label="Mini-map: click to jump"></canvas><div class="cap"><span id="mini-l">Mini-map</span><span>click to jump</span></div></div>
+<div id="hint"></div>
+
+<div id="bar" class="glass">
+  <div id="transport">
+    <button class="tbtn" id="b-start" title="Back to start (Home)" aria-label="Back to start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="tbtn" id="b-back" title="Hold to drive backward (S / ↓)" aria-label="Drive backward"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 5v14L2 12zM22 5v14l-9-7z"/></svg></button>
+    <button class="tbtn big" id="b-play" title="Auto-drive (Space)" aria-label="Auto-drive"><svg id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg><svg id="i-pause" class="hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    <button class="tbtn" id="b-fwd" title="Hold to drive forward (W / ↑)" aria-label="Drive forward"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 5v14l9-7zM2 5v14l9-7z"/></svg></button>
+    <button class="tbtn" id="b-end" title="To the end (End)" aria-label="To the end"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <select id="speed" title="Driving speed relative to the recording ([ and ])" aria-label="Speed">
+      <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+      <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select>
+    <button class="tbtn" id="b-dir" title="Auto-drive direction (R)" aria-label="Reverse auto-drive direction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg></button>
+  </div>
+  <div id="timeline">
+    <input id="scrub" type="range" min="0" max="1000" step="0.01" value="0" aria-label="Position along the drive">
+    <div id="ticks"><span id="t-l"></span><span id="net"></span><span id="t-r"></span></div>
+  </div>
+  <div id="readouts">
+    <div class="ro"><b id="r-speed">0</b><span>km/h</span></div>
+    <div class="ro"><b id="r-dist">0</b><span>m driven</span></div>
+    <div class="ro opt"><b id="r-frame">0</b><span>frame</span></div>
+  </div>
+</div>
+
+<div id="help" class="hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="card glass">
+    <h3 id="help-title">Controls</h3>
+    <p class="note">The car drives the route the camera took. Step outside any time; the car keeps going and the arrow keys still drive it. Detail loads around the car and wherever you look.</p>
+    <div class="cols">
+      <h4>Driving (every mode)</h4>
+      <div class="k"><span>Forward / backward (hold)</span><span><kbd>↑</kbd> <kbd>↓</kbd></span></div>
+      <div class="k"><span>Auto-drive on / off</span><kbd>Space</kbd></div>
+      <div class="k"><span>Slower / faster</span><span><kbd>[</kbd> <kbd>]</kbd></span></div>
+      <div class="k"><span>Reverse auto-drive</span><kbd>R</kbd></div>
+      <div class="k"><span>Step one frame</span><span><kbd>,</kbd> <kbd>.</kbd></span></div>
+      <div class="k"><span>Start / end</span><span><kbd>Home</kbd> <kbd>End</kbd></span></div>
+      <h4>In the car</h4>
+      <div class="k"><span>Driver / chase / top view</span><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></div>
+      <div class="k"><span>Also forward / backward</span><span><kbd>W</kbd> <kbd>S</kbd></span></div>
+      <div class="k"><span>Look around</span><span>drag</span></div>
+      <div class="k"><span>Reset look</span><span>double-click</span></div>
+      <div class="k"><span>Zoom (FOV / distance)</span><span>wheel</span></div>
+      <div class="k"><span>Step out</span><kbd>Esc</kbd></div>
+      <h4>Outside</h4>
+      <div class="k"><span>Orbit / fly</span><span><kbd>4</kbd> <kbd>5</kbd></span></div>
+      <div class="k"><span>Back into the car</span><kbd>Enter</kbd></div>
+      <div class="k"><span>Orbit: rotate / pan / zoom</span><span>drag / right-drag / wheel</span></div>
+      <div class="k"><span>Fly: move / up-down</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>Q</kbd><kbd>E</kbd></span></div>
+      <div class="k"><span>Fly: look / faster</span><span>drag / <kbd>Shift</kbd></span></div>
+      <div class="k"><span>Follow the car (orbit)</span><kbd>F</kbd></div>
+      <div class="k"><span>Whole-route overview</span><kbd>O</kbd></div>
+      <h4>Display</h4>
+      <div class="k"><span>Settings / help</span><span><kbd>P</kbd> <kbd>H</kbd></span></div>
+      <div class="k"><span>Colour mode</span><kbd>C</kbd></div>
+      <div class="k"><span>Build map as you drive</span><kbd>B</kbd></div>
+      <div class="k"><span>Mini-map / camera image</span><span><kbd>M</kbd> <kbd>I</kbd></span></div>
+      <div class="k"><span>True path: outside / always / never</span><kbd>G</kbd></div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="glass"></div>
+</div>
+
+<noscript><p style="padding:24px">This viewer needs JavaScript and WebGL.</p></noscript>
+<!-- bump ?v= whenever viewer.js / viewer.css change, so browsers do not keep a cached old copy -->
+<script type="module" src="assets/viewer.js?v=3"></script>
+<script>
+  // a plain script: still runs if the module cannot start (very old browser, blocked file)
+  setTimeout(function () {
+    if (!window.__viewerBooted) {
+      var p = document.getElementById('picker'); p.classList.remove('hidden');
+      document.getElementById('pk-msg').textContent = 'The viewer could not start. It needs a recent Chrome, Edge, Firefox or Safari with WebGL. ' +
+        'If you opened index.html straight from disk, serve the folder instead (python -m http.server).';
+    }
+  }, 8000);
+</script>
+</body>
+</html>

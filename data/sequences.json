@@ -1,0 +1,101 @@
+[
+ {
+  "seq": "00",
+  "title": "KITTI 00",
+  "frames": 2271,
+  "raw_frames": 4541,
+  "km": 3.6,
+  "points": 30204300,
+  "mb": 365.9,
+  "scores": {
+   "ate_m": 62.67986053517379,
+   "t_rel_percent": 11.629413576662168,
+   "r_rel_deg_per_100m": 1.5362145999747776,
+   "sim3_scale": 37.77521243697574
+  },
+  "preview": "data/00/frames/001514.jpg",
+  "in_car_view": "nearby"
+ },
+ {
+  "seq": "01",
+  "title": "KITTI 01",
+  "frames": 551,
+  "raw_frames": 1101,
+  "km": 2.45,
+  "points": 7328300,
+  "mb": 89.4,
+  "scores": {
+   "ate_m": 55.80503923448841,
+   "t_rel_percent": 14.33944581499899,
+   "r_rel_deg_per_100m": 0.7811562385363057,
+   "sim3_scale": 38.262077158037776
+  },
+  "preview": "data/01/frames/000366.jpg"
+ },
+ {
+  "seq": "03",
+  "title": "KITTI 03",
+  "frames": 401,
+  "raw_frames": 801,
+  "km": 0.56,
+  "points": 5333300,
+  "mb": 67.7,
+  "scores": {
+   "ate_m": 7.512633499191598,
+   "t_rel_percent": 6.554200298362976,
+   "r_rel_deg_per_100m": 0.8071257271259047,
+   "sim3_scale": 19.86252788770512
+  },
+  "preview": "data/03/frames/000266.jpg"
+ },
+ {
+  "seq": "04",
+  "title": "KITTI 04",
+  "frames": 136,
+  "raw_frames": 271,
+  "km": 0.39,
+  "points": 1808800,
+  "mb": 24.9,
+  "scores": {
+   "ate_m": 1.592674203735733,
+   "t_rel_percent": 1.8870569548292193,
+   "r_rel_deg_per_100m": 0.2561942356413089,
+   "sim3_scale": 39.096349506951064
+  },
+  "preview": "data/04/frames/000090.jpg"
+ },
+ {
+  "seq": "06",
+  "title": "KITTI 06",
+  "frames": 551,
+  "raw_frames": 1101,
+  "km": 1.24,
+  "points": 7328300,
+  "mb": 91.0,
+  "scores": {
+   "ate_m": 17.963766779709943,
+   "t_rel_percent": 6.6379655363068615,
+   "r_rel_deg_per_100m": 1.5883740813458402,
+   "sim3_scale": 37.67922818688265
+  },
+  "preview": "data/06/frames/000366.jpg",
+  "in_car_view": "nearby"
+ },
+ {
+  "seq": "07",
+  "title": "KITTI 07",
+  "frames": 551,
+  "raw_frames": 1101,
+  "km": 0.73,
+  "points": 7328300,
+  "mb": 91.4,
+  "scores": {
+   "ate_m": 7.256030260935319,
+   "t_rel_percent": 4.448271131673651,
+   "r_rel_deg_per_100m": 2.081640167298069,
+   "sim3_scale": 16.200027379949923
+  },
+  "preview": "data/07/frames/000366.jpg",
+  "in_car_view": "nearby"
+ }
+]
