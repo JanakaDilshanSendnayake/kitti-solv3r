@@ -10,3 +10,8 @@ results/
 *.pth
 *.ckpt
 *.onnx
+
+# KITTI tools (kitti/): downloaded data, reconstructions and site builds stay out of git
+/kitti/dataset/
+/data/
+/site/
