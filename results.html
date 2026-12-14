@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solv3R KITTI benchmark</title>
+<meta name="description" content="Monocular Solv3R on KITTI odometry: camera pose, offline vs streaming, scale drift and depth against LiDAR.">
+<link rel="stylesheet" href="assets/viewer.css?v=5">
+<style>
+html,body{overflow:auto}
+body{background:var(--bg);min-height:100%}
+main{max-width:1080px;margin:0 auto;padding:8px 20px 64px}
+.hero{padding:26px 0 6px}
+.hero h1{font-size:26px;margin:0 0 8px;letter-spacing:-.3px}
+.hero p{color:var(--muted);font-size:14.5px;line-height:1.55;margin:0;max-width:780px}
+.hero p b{color:var(--text);font-weight:600}
+.coverage{max-width:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px;font-size:12px;color:var(--faint)}
+.chip{font-family:var(--mono);font-size:11.5px;padding:3px 7px;border-radius:6px;border:1px dashed var(--border);color:var(--faint)}
+.chip.on{border:1px solid rgba(76,194,255,.5);color:var(--accent);background:rgba(76,194,255,.08)}
+
+.tabs{position:sticky;top:52px;z-index:5;background:var(--bg);display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;
+  border-bottom:1px solid var(--border);margin:18px 0 22px;padding-top:6px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:none;color:var(--muted);padding:10px 14px;font-size:13.5px;cursor:pointer;white-space:nowrap;
+  border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:hover{color:var(--text)}
+.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.tabs button:focus-visible,.switch button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
+[role=tabpanel][hidden],.mode[hidden]{display:none!important}
+
+.bar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 12px}
+.bar h2{font-size:18px;margin:0}
+.bar > div{flex:1 1 300px;min-width:0}
+.bar p{margin:4px 0 0;color:var(--muted);font-size:13.5px;max-width:640px;line-height:1.5}
+.bar .switch{flex:none;max-width:100%;overflow-x:auto}
+.switch{display:inline-flex;background:var(--panel-solid);border:1px solid var(--border);border-radius:10px;padding:3px}
+.switch button{border:0;background:none;color:var(--muted);padding:7px 13px;border-radius:7px;font-size:13px;cursor:pointer}
+.switch button:hover{color:var(--text)}
+.switch button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 20px}
+.card{background:var(--panel-solid);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.card b{display:block;font-family:var(--mono);font-size:21px;color:var(--text);margin-bottom:4px;font-variant-numeric:tabular-nums}
+.card span{color:var(--muted);font-size:12.5px;line-height:1.45}
+.points{display:grid;gap:10px;margin:0 0 22px;padding:0;list-style:none}
+.points li{background:var(--panel-solid);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;
+  padding:11px 14px;color:var(--muted);font-size:13.5px;line-height:1.55}
+.points li b{color:var(--text);font-weight:600}
+h3{font-size:14px;margin:24px 0 8px}
+
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:10px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:600px}
+th{text-align:left;color:var(--faint);font-weight:600;font-size:11px;letter-spacing:.3px;padding:9px 10px;
+  background:rgba(255,255,255,.03);border-bottom:1px solid var(--border);vertical-align:bottom}
+td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--text)}
+tbody tr:last-child td{border-bottom:0}
+table.num td:not(:first-child),table.num th:not(:first-child){text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+table.num td.t,table.num th.t{text-align:left;font-family:var(--font);color:var(--muted)}
+tbody tr:hover td{background:rgba(255,255,255,.025)}
+tfoot td{background:rgba(76,194,255,.06);border-top:1px solid var(--border);border-bottom:0}
+td:empty::after{content:"–";color:var(--faint)}
+.tag{font-family:var(--font);font-size:10.5px;color:var(--car);border:1px solid rgba(255,181,71,.4);border-radius:5px;padding:0 5px;margin-left:4px}
+.note{font-size:12.5px;color:var(--faint);line-height:1.55;margin:6px 0 0;max-width:820px}
+.note b{color:var(--muted)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.tile{margin:0;background:var(--panel-solid);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.tile img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;display:block}
+.tile .ph{aspect-ratio:1;display:grid;place-items:center;color:var(--faint);font-size:12.5px;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.025) 0 10px,transparent 10px 20px)}
+.tile figcaption{padding:7px 10px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.tile figcaption b{color:var(--text);font-family:var(--mono)}
+.tile.empty figcaption{color:var(--faint)}
+
+figure.plot{margin:14px 0;background:#fff;border-radius:10px;padding:8px}
+figure.plot img{width:100%;display:block}
+figure.plot figcaption{color:#374151;font-size:12.5px;padding:6px 4px 2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.method dl{display:grid;grid-template-columns:150px 1fr;gap:8px 18px;margin:0;font-size:13.5px}
+.method dt{color:var(--faint);font-size:11.5px;letter-spacing:.4px;padding-top:2px}
+.method dd{margin:0;color:var(--text);line-height:1.5}
+.method ul{color:var(--muted);font-size:13.5px;line-height:1.6;padding-left:18px}
+code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px}
+pre{background:var(--panel-solid);border:1px solid var(--border);border-radius:10px;padding:12px 14px;overflow-x:auto;font-size:12.5px;color:var(--text)}
+footer.page{margin-top:40px;padding-top:14px;border-top:1px solid var(--border);color:var(--faint);font-size:12px;line-height:1.6}
+@media (max-width:860px){.cards{grid-template-columns:1fr 1fr} .grid2{grid-template-columns:1fr}}
+@media (max-width:560px){.cards{grid-template-columns:1fr} .method dl{grid-template-columns:1fr} .hero h1{font-size:21px} main{padding:4px 16px 48px}}
+</style>
+</head>
+<body>
+<header class="sitebar">
+  <a class="sitebrand" href="index.html">Solv3R · KITTI</a>
+  <nav class="sitetabs" aria-label="Site">
+    <a href="index.html">3D viewer</a>
+    <a href="results.html" aria-current="page">Benchmark</a>
+  </nav>
+  <a class="sitecode" href="https://github.com/JanakaDilshanSendnayake/kitti-solv3r/tree/main/kitti" target="_blank" rel="noopener">Code ↗</a>
+</header>
+<main>
+<section class="hero">
+  <h1>Benchmark: monocular Solv3R on KITTI odometry</h1>
+  <p>Camera pose, depth and scale drift from a <b>single colour camera</b>, over whole KITTI drives: 11 of the 11 sequences
+    with ground truth so far (22.2 km). Empty cells are runs not done yet.</p>
+  <div class="coverage" aria-label="Sequences run"><span class="chip on" title="run">00</span><span class="chip on" title="run">01</span><span class="chip on" title="run">02</span><span class="chip on" title="run">03</span><span class="chip on" title="run">04</span><span class="chip on" title="run">05</span><span class="chip on" title="run">06</span><span class="chip on" title="run">07</span><span class="chip on" title="run">08</span><span class="chip on" title="run">09</span><span class="chip on" title="run">10</span><span>· 11 of 11 run</span></div>
+</section>
+
+<div class="tabs" role="tablist" aria-label="Benchmark sections">
+  <button role="tab" id="t-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
+  <button role="tab" id="t-pose" aria-controls="panel-pose" aria-selected="false" tabindex="-1">Camera pose</button>
+  <button role="tab" id="t-drift" aria-controls="panel-drift" aria-selected="false" tabindex="-1">Scale drift</button>
+  <button role="tab" id="t-depth" aria-controls="panel-depth" aria-selected="false" tabindex="-1">Depth</button>
+  <button role="tab" id="t-published" aria-controls="panel-published" aria-selected="false" tabindex="-1">vs published</button>
+  <button role="tab" id="t-ablations" aria-controls="panel-ablations" aria-selected="false" tabindex="-1">Ablations</button>
+  <button role="tab" id="t-method" aria-controls="panel-method" aria-selected="false" tabindex="-1">Method</button>
+</div>
+
+<section role="tabpanel" id="panel-overview" aria-labelledby="t-overview">
+  <div class="cards">
+    <div class="card"><b>1.55°</b><span>rotation drift per 100 m (mean): rotation stays accurate</span></div>
+    <div class="card"><b>0.09–0.55 m</b><span>error inside one 32-view window: each solve is accurate on its own</span></div>
+    <div class="card"><b>9.4 %</b><span>translation drift (mean): the error is mostly scale</span></div>
+    <div class="card"><b>3.7× lower</b><span>drift offline than streaming (9.4 % vs 34.8 %), 44.2× faster</span></div>
+  </div>
+  <ul class="points">
+    <li><b>Rotation is fine; scale is the problem.</b> Rotation drift stays at 0.37–2.56°/100 m while translation drift grows with
+      length and speed: the sequence 00 map ends at 0.22× its true size. Depth agrees: AbsRel 0.078 per frame, 0.205 with one scale per sequence.</li>
+    <li><b>The joins are not the cause.</b> Each join adds 0.4–2.4 % of scale error on average, and these accumulate; but
+      streaming, which has no joins, drifts as much or more, with about 11× more jitter. The limit is the model's scale consistency over a long drive.</li>
+    <li><b>Offline beats streaming on every sequence</b>, by 1.5× to 8.4× in translation drift; streaming's refined poses are no
+      better than its real-time ones.</li>
+    <li><b>Without loops</b> (01, 03, 04, 10), mean ATE is <b>14.1 m</b>, against 24.6 m published for VGGT-Long (with loop closure)
+      and 27.1 m for VGGT-Motion: indicative only, the setups differ.</li>
+  </ul>
+  <h3>Offline vs streaming at a glance <span class="note">· sequences 00, 01, 02, 03, 04, 05, 06, 07, 08, 09, 10</span></h3>
+  <div class="tw"><table class="num"><thead><tr><th scope="col">Mode</th><th scope="col" class="t">Uses</th><th scope="col">ATE (m)</th><th scope="col">t<sub>rel</sub> (%)</th><th scope="col">r<sub>rel</sub> (°/100 m)</th><th scope="col">ms / frame</th></tr></thead><tbody><tr><td><b>Offline windows</b></td><td class="t">past + future within a 32-view window</td><td>37.07</td><td>9.36</td><td>1.55</td><td>342</td></tr><tr><td>Streaming L8, refined</td><td class="t">past + a little future</td><td>119.59</td><td>34.81</td><td>3.40</td><td>15115</td></tr><tr><td>Streaming L8, on arrival</td><td class="t">past only (real time)</td><td>120.78</td><td>35.20</td><td>3.39</td><td>15115</td></tr></tbody></table></div>
+</section>
+
+<section role="tabpanel" id="panel-pose" aria-labelledby="t-pose" hidden data-group="pose">
+  <div class="bar"><div><h2>Camera pose</h2><p>ATE and KITTI drift after one Sim(3) alignment per sequence; same frames for both modes.</p></div>
+    <div class="switch" role="group" aria-label="View" data-for="pose"><button type="button" data-mode="offline" aria-pressed="true">Offline</button><button type="button" data-mode="streaming" aria-pressed="false">Streaming</button><button type="button" data-mode="compare" aria-pressed="false">Compare</button></div></div>
+  <div class="mode" data-show="offline">
+    <div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">Length (km)</th><th scope="col" class="t">Loops</th><th scope="col">Frames</th><th scope="col">ATE (m)</th><th scope="col">t<sub>rel</sub> (%)</th><th scope="col">r<sub>rel</sub> (°/100 m)</th><th scope="col">GPU time (s)</th></tr></thead><tbody><tr><td>00*</td><td>3.72</td><td class="t">yes</td><td>2271</td><td>89.50</td><td>21.13</td><td>1.61</td><td>1560</td></tr><tr><td>01</td><td>2.45</td><td class="t">no</td><td>551</td><td>35.09</td><td>9.80</td><td>0.80</td><td>278</td></tr><tr><td>02</td><td>5.07</td><td class="t">yes</td><td>2331</td><td>80.19</td><td>9.94</td><td>1.82</td><td>392</td></tr><tr><td>03</td><td>0.56</td><td class="t">no</td><td>401</td><td>5.68</td><td>5.39</td><td>0.76</td><td>128</td></tr><tr><td>04</td><td>0.39</td><td class="t">no</td><td>136</td><td>1.94</td><td>2.27</td><td>0.37</td><td>24</td></tr><tr><td>05</td><td>2.21</td><td class="t">yes</td><td>1381</td><td>38.15</td><td>9.60</td><td>1.67</td><td>292</td></tr><tr><td>06</td><td>1.23</td><td class="t">yes</td><td>551</td><td>16.95</td><td>6.17</td><td>1.44</td><td>262</td></tr><tr><td>07</td><td>0.69</td><td class="t">yes</td><td>551</td><td>16.77</td><td>9.52</td><td>2.27</td><td>242</td></tr><tr><td>08</td><td>3.22</td><td class="t">yes</td><td>2036</td><td>39.32</td><td>7.21</td><td>1.82</td><td>507</td></tr><tr><td>09</td><td>1.71</td><td class="t">yes</td><td>796</td><td>70.64</td><td>14.72</td><td>2.56</td><td>206</td></tr><tr><td>10</td><td>0.92</td><td class="t">no</td><td>601</td><td>13.57</td><td>7.23</td><td>1.93</td><td>80</td></tr></tbody><tfoot><tr><td><b>Mean · 11 runs</b></td><td>22.18</td><td class="t"></td><td>11606</td><td><b>37.07</b></td><td><b>9.36</b></td><td><b>1.55</b></td><td>3970</td></tr></tfoot></table></div>
+    <p class="note">* Frames 0–299 of sequence 00 were the dev clip used to choose the settings.</p>
+    <h3>Trajectories: estimate (blue) and ground truth (black)</h3><div class="tiles"><figure class="tile"><a href="assets/bench/traj_offline_00.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_00.png" alt="Sequence 00, offline: estimated and true trajectory"></a><figcaption><b>00</b><span>t<sub>rel</sub> 21.1 % · ATE 89.5 m · <a href="index.html#seq=00">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_01.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_01.png" alt="Sequence 01, offline: estimated and true trajectory"></a><figcaption><b>01</b><span>t<sub>rel</sub> 9.8 % · ATE 35.1 m · <a href="index.html#seq=01">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_02.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_02.png" alt="Sequence 02, offline: estimated and true trajectory"></a><figcaption><b>02</b><span>t<sub>rel</sub> 9.9 % · ATE 80.2 m</span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_03.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_03.png" alt="Sequence 03, offline: estimated and true trajectory"></a><figcaption><b>03</b><span>t<sub>rel</sub> 5.4 % · ATE 5.7 m · <a href="index.html#seq=03">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_04.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_04.png" alt="Sequence 04, offline: estimated and true trajectory"></a><figcaption><b>04</b><span>t<sub>rel</sub> 2.3 % · ATE 1.9 m · <a href="index.html#seq=04">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_05.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_05.png" alt="Sequence 05, offline: estimated and true trajectory"></a><figcaption><b>05</b><span>t<sub>rel</sub> 9.6 % · ATE 38.1 m</span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_06.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_06.png" alt="Sequence 06, offline: estimated and true trajectory"></a><figcaption><b>06</b><span>t<sub>rel</sub> 6.2 % · ATE 17.0 m · <a href="index.html#seq=06">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_07.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_07.png" alt="Sequence 07, offline: estimated and true trajectory"></a><figcaption><b>07</b><span>t<sub>rel</sub> 9.5 % · ATE 16.8 m · <a href="index.html#seq=07">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_08.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_08.png" alt="Sequence 08, offline: estimated and true trajectory"></a><figcaption><b>08</b><span>t<sub>rel</sub> 7.2 % · ATE 39.3 m</span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_09.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_09.png" alt="Sequence 09, offline: estimated and true trajectory"></a><figcaption><b>09</b><span>t<sub>rel</sub> 14.7 % · ATE 70.6 m</span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_offline_10.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_offline_10.png" alt="Sequence 10, offline: estimated and true trajectory"></a><figcaption><b>10</b><span>t<sub>rel</sub> 7.2 % · ATE 13.6 m</span></figcaption></figure></div>
+  </div>
+  <div class="mode" data-show="streaming" hidden>
+    <div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">Frames</th><th scope="col">Refined ATE (m)</th><th scope="col">t<sub>rel</sub> (%)</th><th scope="col">r<sub>rel</sub></th><th scope="col">On-arrival ATE (m)</th><th scope="col">t<sub>rel</sub> (%)</th><th scope="col">r<sub>rel</sub></th><th scope="col">ms / frame</th><th scope="col">GPU (GB)</th></tr></thead><tbody><tr><td>00</td><td>2271</td><td>140.24</td><td>44.74</td><td>3.97</td><td>140.22</td><td>45.37</td><td>3.87</td><td>1897</td><td>2.08</td></tr><tr><td>01</td><td>551</td><td>315.72</td><td>82.42</td><td>1.26</td><td>323.04</td><td>83.22</td><td>1.24</td><td>669</td><td>1.99</td></tr><tr><td>02</td><td>2331</td><td>249.57</td><td>50.98</td><td>5.86</td><td>251.12</td><td>51.27</td><td>5.44</td><td>70434</td><td>2.08</td></tr><tr><td>03</td><td>401</td><td>9.58</td><td>8.09</td><td>2.54</td><td>9.99</td><td>8.35</td><td>2.52</td><td>600</td><td>1.89</td></tr><tr><td>04</td><td>136</td><td>3.18</td><td>3.37</td><td>0.30</td><td>3.11</td><td>3.22</td><td>0.37</td><td>709</td><td>1.56</td></tr><tr><td>05</td><td>1381</td><td>119.14</td><td>30.43</td><td>3.06</td><td>118.85</td><td>30.63</td><td>3.05</td><td>832</td><td>2.08</td></tr><tr><td>06</td><td>551</td><td>26.53</td><td>13.17</td><td>0.92</td><td>25.29</td><td>12.66</td><td>1.11</td><td>1044</td><td>1.99</td></tr><tr><td>07</td><td>551</td><td>34.15</td><td>23.93</td><td>7.14</td><td>34.42</td><td>24.43</td><td>7.41</td><td>1016</td><td>1.99</td></tr><tr><td>08</td><td>2036</td><td>184.77</td><td>45.55</td><td>2.62</td><td>187.22</td><td>46.30</td><td>2.64</td><td>1196</td><td>2.08</td></tr><tr><td>09</td><td>796</td><td>153.15</td><td>47.42</td><td>3.59</td><td>152.97</td><td>47.67</td><td>3.65</td><td>1059</td><td>1.99</td></tr><tr><td>10</td><td>601</td><td>79.42</td><td>32.76</td><td>6.12</td><td>82.30</td><td>34.13</td><td>5.98</td><td>1108</td><td>1.97</td></tr></tbody><tfoot><tr><td><b>Mean · 11 runs</b></td><td>11606</td><td><b>119.59</b></td><td><b>34.81</b></td><td><b>3.40</b></td><td>120.78</td><td>35.20</td><td>3.39</td><td>15115</td><td>2.08</td></tr></tfoot></table></div>
+    <p class="note"><b>On arrival</b>: answered as each frame arrives (real time). <b>Refined</b>: updated once more as it leaves the recent window.</p>
+    <h3>Trajectories: estimate on arrival and refined, ground truth (black)</h3><div class="tiles"><figure class="tile"><a href="assets/bench/traj_stream_00.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_00.png" alt="Sequence 00, streaming: estimated and true trajectory"></a><figcaption><b>00</b><span>t<sub>rel</sub> 44.7 % · ATE 140.2 m · <a href="index.html#seq=00">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_01.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_01.png" alt="Sequence 01, streaming: estimated and true trajectory"></a><figcaption><b>01</b><span>t<sub>rel</sub> 82.4 % · ATE 315.7 m · <a href="index.html#seq=01">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_02.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_02.png" alt="Sequence 02, streaming: estimated and true trajectory"></a><figcaption><b>02</b><span>t<sub>rel</sub> 51.0 % · ATE 249.6 m</span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_03.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_03.png" alt="Sequence 03, streaming: estimated and true trajectory"></a><figcaption><b>03</b><span>t<sub>rel</sub> 8.1 % · ATE 9.6 m · <a href="index.html#seq=03">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_04.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_04.png" alt="Sequence 04, streaming: estimated and true trajectory"></a><figcaption><b>04</b><span>t<sub>rel</sub> 3.4 % · ATE 3.2 m · <a href="index.html#seq=04">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_05.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_05.png" alt="Sequence 05, streaming: estimated and true trajectory"></a><figcaption><b>05</b><span>t<sub>rel</sub> 30.4 % · ATE 119.1 m</span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_06.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_06.png" alt="Sequence 06, streaming: estimated and true trajectory"></a><figcaption><b>06</b><span>t<sub>rel</sub> 13.2 % · ATE 26.5 m · <a href="index.html#seq=06">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_07.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_07.png" alt="Sequence 07, streaming: estimated and true trajectory"></a><figcaption><b>07</b><span>t<sub>rel</sub> 23.9 % · ATE 34.2 m · <a href="index.html#seq=07">drive</a></span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_08.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_08.png" alt="Sequence 08, streaming: estimated and true trajectory"></a><figcaption><b>08</b><span>t<sub>rel</sub> 45.6 % · ATE 184.8 m</span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_09.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_09.png" alt="Sequence 09, streaming: estimated and true trajectory"></a><figcaption><b>09</b><span>t<sub>rel</sub> 47.4 % · ATE 153.1 m</span></figcaption></figure><figure class="tile"><a href="assets/bench/traj_stream_10.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/traj_stream_10.png" alt="Sequence 10, streaming: estimated and true trajectory"></a><figcaption><b>10</b><span>t<sub>rel</sub> 32.8 % · ATE 79.4 m</span></figcaption></figure></div>
+  </div>
+  <div class="mode" data-show="compare" hidden>
+    <div class="tw"><table class="num"><thead><tr><th scope="col">Mode</th><th scope="col" class="t">Uses</th><th scope="col">ATE (m)</th><th scope="col">t<sub>rel</sub> (%)</th><th scope="col">r<sub>rel</sub> (°/100 m)</th><th scope="col">ms / frame</th></tr></thead><tbody><tr><td><b>Offline windows</b></td><td class="t">past + future within a 32-view window</td><td>37.07</td><td>9.36</td><td>1.55</td><td>342</td></tr><tr><td>Streaming L8, refined</td><td class="t">past + a little future</td><td>119.59</td><td>34.81</td><td>3.40</td><td>15115</td></tr><tr><td>Streaming L8, on arrival</td><td class="t">past only (real time)</td><td>120.78</td><td>35.20</td><td>3.39</td><td>15115</td></tr></tbody></table></div>
+    <h3>Per sequence</h3><div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">Offline t<sub>rel</sub></th><th scope="col">Streaming refined</th><th scope="col">Streaming on arrival</th><th scope="col">Streaming ÷ offline</th><th scope="col">Offline ATE</th><th scope="col">Refined ATE</th><th scope="col">On-arrival ATE</th></tr></thead><tbody><tr><td>00</td><td>21.13</td><td>44.74</td><td>45.37</td><td>2.1×</td><td>89.50</td><td>140.24</td><td>140.22</td></tr><tr><td>01</td><td>9.80</td><td>82.42</td><td>83.22</td><td>8.4×</td><td>35.09</td><td>315.72</td><td>323.04</td></tr><tr><td>02</td><td>9.94</td><td>50.98</td><td>51.27</td><td>5.1×</td><td>80.19</td><td>249.57</td><td>251.12</td></tr><tr><td>03</td><td>5.39</td><td>8.09</td><td>8.35</td><td>1.5×</td><td>5.68</td><td>9.58</td><td>9.99</td></tr><tr><td>04</td><td>2.27</td><td>3.37</td><td>3.22</td><td>1.5×</td><td>1.94</td><td>3.18</td><td>3.11</td></tr><tr><td>05</td><td>9.60</td><td>30.43</td><td>30.63</td><td>3.2×</td><td>38.15</td><td>119.14</td><td>118.85</td></tr><tr><td>06</td><td>6.17</td><td>13.17</td><td>12.66</td><td>2.1×</td><td>16.95</td><td>26.53</td><td>25.29</td></tr><tr><td>07</td><td>9.52</td><td>23.93</td><td>24.43</td><td>2.5×</td><td>16.77</td><td>34.15</td><td>34.42</td></tr><tr><td>08</td><td>7.21</td><td>45.55</td><td>46.30</td><td>6.3×</td><td>39.32</td><td>184.77</td><td>187.22</td></tr><tr><td>09</td><td>14.72</td><td>47.42</td><td>47.67</td><td>3.2×</td><td>70.64</td><td>153.15</td><td>152.97</td></tr><tr><td>10</td><td>7.23</td><td>32.76</td><td>34.13</td><td>4.5×</td><td>13.57</td><td>79.42</td><td>82.30</td></tr></tbody></table></div>
+  </div>
+</section>
+
+<section role="tabpanel" id="panel-drift" aria-labelledby="t-drift" hidden data-group="drift">
+  <div class="bar"><div><h2>Where the scale drift comes from</h2><p><b>D</b> = map scale relative to the start (1 = no drift, 0.5 = half
+    size). Ground truth is used for this analysis only.</p></div><div class="switch" role="group" aria-label="View" data-for="drift"><button type="button" data-mode="offline" aria-pressed="true">Offline map</button><button type="button" data-mode="compare" aria-pressed="false">Offline vs streaming</button></div></div>
+  <div class="mode" data-show="offline">
+    <div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">Error inside one window (m)</th><th scope="col">Map scale at end, D</th><th scope="col">Scale change per join, mean</th><th scope="col">per join, sd</th><th scope="col">Joins that shrink</th><th scope="col">Height error at end (m)</th></tr></thead><tbody><tr><td>00</td><td>0.13</td><td>0.22</td><td>-1.34 %</td><td>2.6 %</td><td>71% <span class="tag">bias</span></td><td>-14.5</td></tr><tr><td>01</td><td>0.55</td><td>0.54</td><td>-2.36 %</td><td>4.1 %</td><td>81% <span class="tag">bias</span></td><td>-2.0</td></tr><tr><td>02</td><td>0.18</td><td>0.64</td><td>-0.39 %</td><td>3.0 %</td><td>52%</td><td>-8.8</td></tr><tr><td>03</td><td>0.09</td><td>1.17</td><td>0.84 %</td><td>1.8 %</td><td>21% <span class="tag">bias</span></td><td>-0.9</td></tr><tr><td>04</td><td>0.17</td><td>0.92</td><td>-1.31 %</td><td>1.9 %</td><td>67%</td><td>-0.4</td></tr><tr><td>05</td><td>0.10</td><td>0.40</td><td>-1.39 %</td><td>9.1 %</td><td>55%</td><td>0.5</td></tr><tr><td>06</td><td>0.12</td><td>0.82</td><td>-0.76 %</td><td>2.2 %</td><td>65%</td><td>3.8</td></tr><tr><td>07</td><td>0.09</td><td>0.60</td><td>-2.13 %</td><td>5.6 %</td><td>62%</td><td>-0.6</td></tr><tr><td>08</td><td>0.14</td><td>0.61</td><td>-0.49 %</td><td>2.7 %</td><td>58%</td><td>-10.3</td></tr><tr><td>09</td><td>0.19</td><td>0.54</td><td>-1.56 %</td><td>3.6 %</td><td>77% <span class="tag">bias</span></td><td>-13.5</td></tr><tr><td>10</td><td>0.14</td><td>1.47</td><td>1.38 %</td><td>2.2 %</td><td>18% <span class="tag">bias</span></td><td>0.4</td></tr></tbody></table></div>
+    <p class="note">“Scale change per join” is the change in ln D at each join (−1 % ≈ the map shrinks 1 % there). <span class="tag">bias</span>
+      = the mean is more than two standard errors from 0.</p>
+    <div class="grid2"><figure class="plot wide"><a href="assets/bench/drift_vs_distance.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/drift_vs_distance.png" alt="Scale drift D of the joined offline map against distance, one line per sequence"></a><figcaption>Scale of the joined offline map against distance (log scale; 1 = no drift).</figcaption></figure><figure class="plot wide"><a href="assets/bench/height_error.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/height_error.png" alt="Estimated minus true camera height against distance"></a><figcaption>Height error after the alignment: the estimate also drifts vertically.</figcaption></figure></div>
+  </div>
+  <div class="mode" data-show="compare" hidden>
+    <div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">D at end, offline</th><th scope="col">D at end, streaming</th><th scope="col">Mean |ln D|, offline</th><th scope="col">Mean |ln D|, streaming</th><th scope="col">Jitter, offline</th><th scope="col">Jitter, streaming</th><th scope="col">Streaming ÷ offline</th></tr></thead><tbody><tr><td>00</td><td>0.23</td><td>5.33</td><td>0.733</td><td>0.507</td><td>0.035</td><td>0.921</td><td>26.5×</td></tr><tr><td>01</td><td>0.55</td><td>1.29</td><td>0.242</td><td>0.670</td><td>0.055</td><td>0.602</td><td>10.9×</td></tr><tr><td>02</td><td>0.66</td><td>0.46</td><td>0.261</td><td>0.457</td><td>0.043</td><td>0.757</td><td>17.6×</td></tr><tr><td>03</td><td>1.18</td><td>1.55</td><td>0.073</td><td>0.124</td><td>0.025</td><td>0.197</td><td>8.0×</td></tr><tr><td>04</td><td>0.92</td><td>0.88</td><td>0.027</td><td>0.040</td><td>0.028</td><td>0.041</td><td>1.5×</td></tr><tr><td>05</td><td>0.39</td><td>0.64</td><td>0.160</td><td>0.362</td><td>0.120</td><td>0.679</td><td>5.7×</td></tr><tr><td>06</td><td>0.82</td><td>0.98</td><td>0.099</td><td>0.147</td><td>0.037</td><td>0.321</td><td>8.6×</td></tr><tr><td>07</td><td>0.60</td><td>2.16</td><td>0.251</td><td>0.276</td><td>0.056</td><td>0.584</td><td>10.5×</td></tr><tr><td>08</td><td>0.61</td><td>4.98</td><td>0.171</td><td>0.532</td><td>0.037</td><td>0.924</td><td>24.8×</td></tr><tr><td>09</td><td>0.52</td><td>1.69</td><td>0.271</td><td>0.424</td><td>0.050</td><td>0.651</td><td>13.0×</td></tr><tr><td>10</td><td>1.46</td><td>2.88</td><td>0.230</td><td>0.465</td><td>0.024</td><td>0.659</td><td>27.0×</td></tr></tbody></table></div>
+    <p class="note">Both trajectories cut into consecutive 32-frame stretches, each fitted to the ground truth for its scale. Jitter = standard
+      deviation of the change in ln scale between neighbouring stretches.</p>
+    <figure class="plot wide"><a href="assets/bench/segment_scale.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/segment_scale.png" alt="Scale drift on 32-frame segments, offline and streaming, per sequence"></a><figcaption>The same scale measure for both modes: offline (blue) drifts smoothly; streaming (orange) jumps.</figcaption></figure>
+  </div>
+</section>
+
+<section role="tabpanel" id="panel-depth" aria-labelledby="t-depth" hidden>
+  <div class="bar"><div><h2>Depth against LiDAR</h2><p>Every 10th frame, offline depth vs Velodyne projected into the colour camera (0–80 m,
+    every LiDAR pixel). <b>A</b>: each frame scaled by its median (shape). <b>B</b>: one scale per sequence from the pose alignment (includes drift).</p></div></div>
+  <div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">Frames</th><th scope="col">A · AbsRel</th><th scope="col">A · RMSE (m)</th><th scope="col">A · δ&lt;1.25</th><th scope="col">B · AbsRel</th><th scope="col">B · RMSE (m)</th><th scope="col">B · δ&lt;1.25</th></tr></thead><tbody><tr><td>00</td><td>455</td><td>0.071</td><td>3.06</td><td>0.937</td><td>0.379</td><td>7.37</td><td>0.323</td></tr><tr><td>01</td><td>111</td><td>0.168</td><td>9.49</td><td>0.885</td><td>0.354</td><td>12.77</td><td>0.507</td></tr><tr><td>02</td><td>467</td><td>0.053</td><td>2.66</td><td>0.963</td><td>0.129</td><td>3.57</td><td>0.811</td></tr><tr><td>03</td><td>81</td><td>0.064</td><td>3.85</td><td>0.949</td><td>0.096</td><td>4.18</td><td>0.941</td></tr><tr><td>04</td><td>28</td><td>0.069</td><td>3.66</td><td>0.954</td><td>0.073</td><td>3.74</td><td>0.950</td></tr><tr><td>05</td><td>277</td><td>0.086</td><td>3.37</td><td>0.919</td><td>0.171</td><td>4.47</td><td>0.789</td></tr><tr><td>06</td><td>111</td><td>0.114</td><td>5.30</td><td>0.928</td><td>0.147</td><td>5.51</td><td>0.922</td></tr><tr><td>07</td><td>111</td><td>0.071</td><td>3.10</td><td>0.937</td><td>0.194</td><td>4.22</td><td>0.625</td></tr><tr><td>08</td><td>408</td><td>0.085</td><td>3.89</td><td>0.923</td><td>0.140</td><td>4.22</td><td>0.867</td></tr><tr><td>09</td><td>160</td><td>0.070</td><td>3.21</td><td>0.942</td><td>0.219</td><td>4.95</td><td>0.546</td></tr><tr><td>10</td><td>121</td><td>0.074</td><td>2.88</td><td>0.936</td><td>0.147</td><td>3.49</td><td>0.883</td></tr></tbody><tfoot><tr><td><b>All · 2330</b></td><td></td><td><b>0.078</b></td><td>3.61</td><td>0.936</td><td><b>0.205</b></td><td>5.21</td><td>0.696</td></tr></tfoot></table></div>
+  <p class="note">Solv3R's depth is z-depth (checked). Not comparable with Eigen-split depth benchmarks (different frames and ground truth).</p>
+  <figure class="plot wide"><a href="assets/bench/depth_overlay_07.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/bench/depth_overlay_07.png" alt="LiDAR projected on a frame of sequence 07, Solv3R depth, and the error at LiDAR pixels"></a><figcaption>Projection check (sequence 07, frame 400). Blue edges: LiDAR–camera parallax at object boundaries, kept in the scores.</figcaption></figure>
+</section>
+
+<section role="tabpanel" id="panel-published" aria-labelledby="t-published" hidden data-group="published">
+  <div class="bar"><div><h2>Comparison with published numbers</h2><p>ATE (m) after one Sim(3) alignment. Fair only where loop closure
+    cannot help: the sequences without loops.</p></div><div class="switch" role="group" aria-label="View" data-for="published"><button type="button" data-mode="loopfree" aria-pressed="true">No loops</button><button type="button" data-mode="all" aria-pressed="false">All sequences</button></div></div>
+  <div class="mode" data-show="loopfree"><div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">Ours</th><th scope="col">VGGT-Long</th><th scope="col">VGGT-Motion</th></tr></thead><tbody><tr><td>01</td><td>35.09</td><td>57.17</td><td>83.29</td></tr><tr><td>03</td><td>5.68</td><td>8.92</td><td>7.08</td></tr><tr><td>04</td><td>1.94</td><td>4.48</td><td>2.78</td></tr><tr><td>10</td><td>13.57</td><td>27.78</td><td>15.35</td></tr></tbody><tfoot><tr><td><b>Mean</b></td><td><b>14.07</b></td><td>24.59</td><td>27.12</td></tr></tfoot></table></div></div>
+  <div class="mode" data-show="all" hidden><div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">Ours</th><th scope="col">VGGT-Long</th><th scope="col">VGGT-Motion</th></tr></thead><tbody><tr><td>00 <span class="tag">loop</span></td><td>89.50</td><td>8.65</td><td>6.79</td></tr><tr><td>01</td><td>35.09</td><td>57.17</td><td>83.29</td></tr><tr><td>02 <span class="tag">loop</span></td><td>80.19</td><td>53.31</td><td>66.48</td></tr><tr><td>03</td><td>5.68</td><td>8.92</td><td>7.08</td></tr><tr><td>04</td><td>1.94</td><td>4.48</td><td>2.78</td></tr><tr><td>05 <span class="tag">loop</span></td><td>38.15</td><td>9.78</td><td>7.63</td></tr><tr><td>06 <span class="tag">loop</span></td><td>16.95</td><td>4.67</td><td>4.06</td></tr><tr><td>07 <span class="tag">loop</span></td><td>16.77</td><td>2.64</td><td>3.72</td></tr><tr><td>08 <span class="tag">loop</span></td><td>39.32</td><td>74.32</td><td>39.93</td></tr><tr><td>09 <span class="tag">loop</span></td><td>70.64</td><td>32.23</td><td>28.77</td></tr><tr><td>10</td><td>13.57</td><td>27.78</td><td>15.35</td></tr></tbody></table></div><p class="note">On <span class="tag">loop</span> sequences most of the gap is loop
+    closure, which this pipeline does not have.</p></div>
+  <p class="note">Published: <a href="https://arxiv.org/abs/2612.10353" target="_blank" rel="noopener">Bae et al., arXiv:2612.10353</a>,
+    Table 2. VGGT-Long: their re-run (60-frame chunks, overlap 30, <b>with loop closure</b>, every frame, bf16, RTX 4090). VGGT-Motion:
+    copied from its paper (settings not stated). Ours: every 2nd frame, 32-view windows, no loop closure, fp16 on a laptop GPU.</p>
+</section>
+
+<section role="tabpanel" id="panel-ablations" aria-labelledby="t-ablations" hidden>
+  <div class="bar"><div><h2>Ablations</h2><p>One change at a time from the frozen protocol, on every sequence.
+    Bae et al. find that frames near an overlap's boundaries align worse; the first variant tests whether that drives the drift here.</p></div></div>
+  <div class="tw"><table class="num"><thead><tr><th scope="col" class="t">Variant: one change from the frozen protocol</th><th scope="col">ATE (m)</th><th scope="col">t<sub>rel</sub> (%)</th><th scope="col">t<sub>rel</sub> vs frozen</th><th scope="col">r<sub>rel</sub> (°/100 m)</th><th scope="col">Mean |ln D| at end</th></tr></thead><tbody><tr><td class="t">Frozen protocol: 32-view windows, 16 calls, joins fitted on all 12 shared views</td><td>37.07</td><td>9.36</td><td></td><td>1.55</td><td>0.540</td></tr><tr><td class="t">Joins fitted on the middle of the overlap only (3 views dropped at each end)</td><td>35.19</td><td>8.81</td><td>-6 %</td><td>1.56</td><td>0.376</td></tr><tr><td class="t">32 solver calls instead of 16</td><td>36.19</td><td>8.69</td><td>-7 %</td><td>1.52</td><td>0.362</td></tr></tbody></table></div>
+  <p class="note">Means over the 11 sequences all variants have finished (00, 01, 02, 03, 04, 05, 06, 07, 08, 09, 10). D = map scale at the end relative to the start (1 = no scale drift).</p>
+  <h3>Per sequence</h3>
+  <div class="tw"><table class="num"><thead><tr><th scope="col">Seq</th><th scope="col">Frozen t<sub>rel</sub> (%)</th><th scope="col">Trimmed joins</th><th scope="col">32 calls</th><th scope="col">Frozen ATE (m)</th><th scope="col">Trimmed joins</th><th scope="col">32 calls</th></tr></thead><tbody><tr><td>00</td><td>21.13</td><td>18.35</td><td>11.63</td><td>89.50</td><td>77.45</td><td>62.68</td></tr><tr><td>01</td><td>9.80</td><td>12.76</td><td>14.34</td><td>35.09</td><td>47.26</td><td>55.81</td></tr><tr><td>02</td><td>9.94</td><td>10.11</td><td>11.23</td><td>80.19</td><td>81.69</td><td>88.94</td></tr><tr><td>03</td><td>5.39</td><td>4.92</td><td>6.55</td><td>5.68</td><td>4.76</td><td>7.51</td></tr><tr><td>04</td><td>2.27</td><td>2.09</td><td>1.89</td><td>1.94</td><td>1.71</td><td>1.59</td></tr><tr><td>05</td><td>9.60</td><td>7.77</td><td>10.04</td><td>38.15</td><td>26.47</td><td>38.15</td></tr><tr><td>06</td><td>6.17</td><td>4.64</td><td>6.64</td><td>16.95</td><td>14.03</td><td>17.96</td></tr><tr><td>07</td><td>9.52</td><td>7.30</td><td>4.45</td><td>16.77</td><td>12.81</td><td>7.26</td></tr><tr><td>08</td><td>7.21</td><td>7.33</td><td>9.24</td><td>39.32</td><td>39.01</td><td>41.06</td></tr><tr><td>09</td><td>14.72</td><td>13.57</td><td>12.32</td><td>70.64</td><td>66.55</td><td>62.36</td></tr><tr><td>10</td><td>7.23</td><td>8.12</td><td>7.30</td><td>13.57</td><td>15.31</td><td>14.81</td></tr></tbody></table></div>
+</section>
+
+<section role="tabpanel" id="panel-method" aria-labelledby="t-method" hidden class="method">
+  <div class="bar"><div><h2>Method</h2></div></div>
+  <dl>
+    <dt>Input</dt><dd>Left colour camera (<code>image_2</code>), every 2nd frame (5 Hz), 154 × 504 px, fp16, RTX 2070 Max-Q (8 GB)</dd>
+    <dt>Offline</dt><dd>32-view windows sharing 12 views, 16 solver calls, camera-head poses, joined by the similarity transform of the shared
+      cameras; no loop closure</dd>
+    <dt>Streaming</dt><dd>Solv3R's L8 setting on the same frames; on-arrival and refined poses</dd>
+    <dt>Scoring</dt><dd>One Sim(3) alignment per sequence to the ground truth, for scoring only: <b>the metre scale comes from it</b>. ATE =
+      RMSE of camera positions; t<sub>rel</sub>, r<sub>rel</sub> = KITTI devkit drift over 100–800 m; matches <code>evo_ape</code> to 1 µm</dd>
+    <dt>Settings</dt><dd>Chosen on a dev clip only (sequence 00, frames 0–299) and frozen before any other run (<code>kitti/PROTOCOL.md</code>)</dd>
+  </dl>
+  <h3>Limitations</h3>
+  <ul>
+    <li>All 11 sequences are run, but they differ widely (t<sub>rel</sub> 2.3 % on 04 to 21.1 % on 00), so the means lean on a few hard drives.</li>
+    <li>The metre scale comes from aligning to the ground truth; a camera-only system needs another source of scale.</li>
+    <li>Settings chosen on a 230 m clip; per-sequence results are sensitive to them: 32 solver calls instead of 16 change t<sub>rel</sub> by -53 % to +46 % per sequence for a -7 % change in the mean (see Ablations).</li>
+    <li>No loop closure; one laptop GPU; fp16 rather than the bf16 Solv3R was trained in (within 0.3 % of fp32 on the dev clip).</li>
+    <li>The 3D viewer holds 9 of the 11 sequences (00, 01, 03, 04, 05, 06, 07, 09, 10); 02, 08 are left out to stay under the GitHub Pages 1 GB limit.</li>
+  </ul>
+  <h3>Reproduce</h3>
+<pre>python kitti/offline.py --kitti KITTI/dataset --seq 04 --out outputs/bench/offline/seq04
+python kitti/streaming.py --kitti KITTI/dataset --seq 04 --stride 2 --config L8 --out outputs/bench/stream/seq04
+python kitti/benchmark/drift.py --kitti KITTI/dataset --runs outputs/bench/offline --out outputs/bench/drift
+python kitti/benchmark/depth_lidar.py --runs outputs/bench/offline --images KITTI/dataset --lidar KITTI_velodyne --out outputs/bench/depth
+python kitti/benchmark/build_results_page.py --bench outputs/bench --kitti KITTI/dataset --site site</pre>
+</section>
+
+<footer class="page">KITTI (Geiger, Lenz, Urtasun, CVPR 2012), CC BY-NC-SA 3.0 · Solv3R (arXiv:2611.02857), weights for non-commercial
+  use · Page built 2026-12-21.</footer>
+</main>
+<script>
+(() => {
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  const show = (id, focus) => {
+    const t = tabs.find((b) => b.getAttribute('aria-controls') === 'panel-' + id) || tabs[0];
+    tabs.forEach((b) => { const on = b === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+      document.getElementById(b.getAttribute('aria-controls')).hidden = !on; });
+    if (focus) t.focus();
+    return t.getAttribute('aria-controls').slice(6);
+  };
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => { history.replaceState(null, '', '#' + show(b.getAttribute('aria-controls').slice(6))); });
+    b.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      const n = tabs[(i + d + tabs.length) % tabs.length];
+      history.replaceState(null, '', '#' + show(n.getAttribute('aria-controls').slice(6), true));
+    });
+  });
+  const fromHash = () => { const [tab, mode] = location.hash.slice(1).split('/'); show(tab || 'overview');
+    if (mode) document.querySelector(`#panel-${tab} .switch [data-mode="${mode}"]`)?.click(); };
+  window.addEventListener('hashchange', fromHash);
+  document.querySelectorAll('.switch').forEach((sw) => {
+    const group = document.querySelector(`[data-group="${sw.dataset.for}"]`);
+    sw.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      sw.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      group.querySelectorAll('.mode').forEach((m) => { m.hidden = !m.dataset.show.split(' ').includes(b.dataset.mode); });
+    }));
+  });
+  fromHash();
+})();
+</script>
+</body>
+</html>

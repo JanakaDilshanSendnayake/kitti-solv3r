@@ -1,0 +1,204 @@
+[
+ {
+  "in_car_view": "nearby",
+  "seq": "00",
+  "title": "KITTI 00",
+  "frames": 2271,
+  "raw_frames": 4541,
+  "km": 3.6,
+  "points": 30204300,
+  "mb": 305.0,
+  "scores": {
+   "ate_m": 89.50398991081447,
+   "t_rel_percent": 21.133861103533455,
+   "r_rel_deg_per_100m": 1.60942813459523,
+   "sim3_scale": 48.13831069888766
+  },
+  "preview": "data/00/frames/001514.jpg",
+  "bench_scores": {
+   "ate_m": 89.50398991081447,
+   "t_rel_percent": 21.133861103533455,
+   "r_rel_deg_per_100m": 1.60942813459523,
+   "sim3_scale": 48.13831069888766
+  }
+ },
+ {
+  "seq": "01",
+  "title": "KITTI 01",
+  "frames": 551,
+  "raw_frames": 1101,
+  "km": 2.45,
+  "points": 7328300,
+  "mb": 74.2,
+  "scores": {
+   "ate_m": 35.08631390098034,
+   "t_rel_percent": 9.802576104890528,
+   "r_rel_deg_per_100m": 0.8010677748376626,
+   "sim3_scale": 37.08085047786792
+  },
+  "preview": "data/01/frames/000366.jpg",
+  "bench_scores": {
+   "ate_m": 35.08631390098034,
+   "t_rel_percent": 9.802576104890528,
+   "r_rel_deg_per_100m": 0.8010677748376626,
+   "sim3_scale": 37.08085047786792
+  }
+ },
+ {
+  "seq": "03",
+  "title": "KITTI 03",
+  "frames": 401,
+  "raw_frames": 801,
+  "km": 0.56,
+  "points": 5333300,
+  "mb": 56.4,
+  "scores": {
+   "ate_m": 5.682754762239522,
+   "t_rel_percent": 5.393471637332492,
+   "r_rel_deg_per_100m": 0.7641525210115259,
+   "sim3_scale": 21.08426963267948
+  },
+  "preview": "data/03/frames/000266.jpg",
+  "bench_scores": {
+   "ate_m": 5.682754762239522,
+   "t_rel_percent": 5.393471637332492,
+   "r_rel_deg_per_100m": 0.7641525210115259,
+   "sim3_scale": 21.08426963267948
+  }
+ },
+ {
+  "seq": "04",
+  "title": "KITTI 04",
+  "frames": 136,
+  "raw_frames": 271,
+  "km": 0.39,
+  "points": 1808800,
+  "mb": 20.7,
+  "scores": {
+   "ate_m": 1.9392338098273043,
+   "t_rel_percent": 2.2729312381780415,
+   "r_rel_deg_per_100m": 0.3667868384320825,
+   "sim3_scale": 39.32175639354566
+  },
+  "preview": "data/04/frames/000090.jpg",
+  "bench_scores": {
+   "ate_m": 1.9392338098273043,
+   "t_rel_percent": 2.2729312381780415,
+   "r_rel_deg_per_100m": 0.3667868384320825,
+   "sim3_scale": 39.32175639354566
+  }
+ },
+ {
+  "in_car_view": "nearby",
+  "seq": "05",
+  "title": "KITTI 05",
+  "frames": 1381,
+  "raw_frames": 2761,
+  "km": 2.09,
+  "points": 12429000,
+  "mb": 133.4,
+  "scores": {
+   "ate_m": 38.149550286461924,
+   "t_rel_percent": 9.597321100936677,
+   "r_rel_deg_per_100m": 1.6724281875406422,
+   "sim3_scale": 28.253964408947684
+  },
+  "preview": "data/05/frames/000920.jpg",
+  "bench_scores": {
+   "ate_m": 38.149550286461924,
+   "t_rel_percent": 9.597321100936677,
+   "r_rel_deg_per_100m": 1.6724281875406422,
+   "sim3_scale": 28.253964408947684
+  }
+ },
+ {
+  "in_car_view": "nearby",
+  "seq": "06",
+  "title": "KITTI 06",
+  "frames": 551,
+  "raw_frames": 1101,
+  "km": 1.24,
+  "points": 7328300,
+  "mb": 75.7,
+  "scores": {
+   "ate_m": 16.953894473654927,
+   "t_rel_percent": 6.165125936620237,
+   "r_rel_deg_per_100m": 1.4441353343281413,
+   "sim3_scale": 38.10594306648069
+  },
+  "preview": "data/06/frames/000366.jpg",
+  "bench_scores": {
+   "ate_m": 16.953894473654927,
+   "t_rel_percent": 6.165125936620237,
+   "r_rel_deg_per_100m": 1.4441353343281413,
+   "sim3_scale": 38.10594306648069
+  }
+ },
+ {
+  "in_car_view": "nearby",
+  "seq": "07",
+  "title": "KITTI 07",
+  "frames": 551,
+  "raw_frames": 1101,
+  "km": 0.73,
+  "points": 7328300,
+  "mb": 76.1,
+  "scores": {
+   "ate_m": 16.76607680817863,
+   "t_rel_percent": 9.521088716895802,
+   "r_rel_deg_per_100m": 2.266931735919828,
+   "sim3_scale": 17.308723891772118
+  },
+  "preview": "data/07/frames/000366.jpg",
+  "bench_scores": {
+   "ate_m": 16.76607680817863,
+   "t_rel_percent": 9.521088716895802,
+   "r_rel_deg_per_100m": 2.266931735919828,
+   "sim3_scale": 17.308723891772118
+  }
+ },
+ {
+  "seq": "09",
+  "title": "KITTI 09",
+  "frames": 796,
+  "raw_frames": 1591,
+  "km": 1.75,
+  "points": 10586800,
+  "mb": 108.9,
+  "scores": {
+   "ate_m": 70.63901168090968,
+   "t_rel_percent": 14.724382967542915,
+   "r_rel_deg_per_100m": 2.5614157888454505,
+   "sim3_scale": 25.955264250925072
+  },
+  "preview": "data/09/frames/000530.jpg",
+  "bench_scores": {
+   "ate_m": 70.63901168090968,
+   "t_rel_percent": 14.724382967542915,
+   "r_rel_deg_per_100m": 2.5614157888454505,
+   "sim3_scale": 25.955264250925072
+  }
+ },
+ {
+  "seq": "10",
+  "title": "KITTI 10",
+  "frames": 601,
+  "raw_frames": 1201,
+  "km": 0.95,
+  "points": 7993300,
+  "mb": 82.9,
+  "scores": {
+   "ate_m": 13.572629831550866,
+   "t_rel_percent": 7.226490871800138,
+   "r_rel_deg_per_100m": 1.9265250413549748,
+   "sim3_scale": 13.878444469956204
+  },
+  "preview": "data/10/frames/000400.jpg",
+  "bench_scores": {
+   "ate_m": 13.572629831550866,
+   "t_rel_percent": 7.226490871800138,
+   "r_rel_deg_per_100m": 1.9265250413549748,
+   "sim3_scale": 13.878444469956204
+  }
+ }
+]
