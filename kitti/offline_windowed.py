@@ -81,6 +81,9 @@ def main():
     ap.add_argument("--cameras", default="head", choices=("head", "rays"),
                     help="head: the camera head's pose_enc; rays: cameras fitted to the predicted rays, weighted by depth "
                          "confidence (the repo's eval/offline.py protocol)")
+    ap.add_argument("--join-trim", type=int, default=0,
+                    help="ablation (not part of the frozen protocol): fit each join on the middle of the overlap only, "
+                         "dropping this many views at each end (frames at window edges may carry inflated translations)")
     ap.add_argument("--precision", default="auto", choices=("auto", "fp16", "bf16", "fp32"))
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -141,6 +144,8 @@ def main():
         else:
             pa, pb, pc2w = prev
             ov = range(wa, pb)                            # frames both windows solved
+            if a.join_trim and len(ov) > 2 * a.join_trim + 2:      # ablation: drop the overlap's edge views
+                ov = range(wa + a.join_trim, pb - a.join_trim)
             s, R, t = sim3_from_cameras(cw[[i - wa for i in ov]], pc2w[[i - pa for i in ov]])
             keep_from = (wa + pb) // 2                    # the earlier half of the overlap stays with the previous window
         aligned = apply_sim3(cw, s, R, t)
@@ -171,7 +176,7 @@ def main():
              b=np.array([w["b"] for w in raw]), c2w=np.concatenate([w["c2w"] for w in raw]).astype(np.float64),
              s=np.array([w["s"] for w in raw]), R=np.stack([w["R"] for w in raw]), t=np.stack([w["t"] for w in raw]))
     out = dict(seq=a.seq, frames=n, first=ids[0], last=ids[-1], stride=a.stride, window=a.window,
-               overlap=a.overlap, calls=a.calls, cameras=a.cameras, precision=precision,
+               overlap=a.overlap, calls=a.calls, cameras=a.cameras, join_trim=a.join_trim, precision=precision,
                seconds=round(time.time() - t0, 1),
                peak_gpu_gb=round(torch.cuda.max_memory_allocated() / 2 ** 30, 2), windows=log)
     gt_path = os.path.join(a.kitti, "poses", f"{a.seq}.txt")
