@@ -194,7 +194,14 @@ def main(argv=None):
     else:
         ap.error("give --kitti (with --seq) or --images")
     all_paths = list_images(folder)
-    idx = list(range(a.start, len(all_paths), a.stride))[:a.max_frames]
+    # --start / --stride / --max-frames count FRAME NUMBERS (000123.png -> 123), not positions in the folder: a folder
+    # downloaded with kitti_seq.py --stride 2 holds only even frames, and must give the same frames as offline_windowed.py
+    try:
+        nums = [int(os.path.splitext(os.path.basename(p))[0]) for p in all_paths]
+        idx = [i for i, f in enumerate(nums) if f >= a.start and (f - a.start) % a.stride == 0]
+    except ValueError:                                   # not numbered: fall back to positions
+        idx = list(range(a.start, len(all_paths), a.stride))
+    idx = idx[:a.max_frames]
     paths = [all_paths[i] for i in idx]
     gt = None
     if gt_path and os.path.isfile(gt_path):

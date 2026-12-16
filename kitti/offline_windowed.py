@@ -1,7 +1,8 @@
 """Offline Solv3R over a WHOLE KITTI sequence, in overlapping windows that are chained together.
 
-A 4,541-frame sequence cannot be solved at once: cost grows with the square of the views, and the model was trained on
-4-64 views (on 300 frames, 32-view windows beat one 150-view solve: t_rel 3.2 % vs 4.5 %). So the sequence is cut into
+A 4,541-frame sequence cannot be solved at once: cost grows with the square of the views, and the model's training solves
+have at most 64 views (on the dev clip, 32-view windows beat one 150-view solve: t_rel 3.2 % vs 4.5 %; see PROTOCOL.md).
+So the sequence is cut into
 windows of --window views overlapping by --overlap views; each is solved on its own, then mapped into the frame of the
 previous one by the similarity (rotation, translation, scale) that best matches the cameras they share (rotations
 averaged over the overlap; scale and translation from the camera centres). Each frame keeps the solve of the window it
@@ -27,7 +28,7 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from run_kitti import plot, read_kitti_poses, score, set_precision, write_kitti_poses  # noqa: E402
-from solv3r import Solv3R, cameras_from_pose_enc, list_images, load_images  # noqa: E402
+from solv3r import Solv3R, cameras_from_pose_enc, cameras_from_rays, list_images, load_images  # noqa: E402
 
 
 def windows(n, size, overlap):
@@ -72,10 +73,14 @@ def main():
     ap.add_argument("--count", type=int, default=None, help="frames of the sequence to cover (before --stride)")
     ap.add_argument("--stride", type=int, default=2)
     # defaults from a sweep on KITTI 00 frames 0-299 (every 2nd): windows of 24-32 views beat 16 (too little context)
-    # and 48-150 (beyond the 4-64 views of training); 32/12: ATE 1.00 m, t_rel 3.2 %, r_rel 3.5 deg/100 m
+    # and larger windows (48-64 did worse for reasons not established; 150 is beyond the 64-view training maximum).
+    # Calls and cameras: frozen on the same clip (kitti/PROTOCOL.md). These defaults ARE the frozen benchmark settings.
     ap.add_argument("--window", type=int, default=32, help="views solved together")
     ap.add_argument("--overlap", type=int, default=12, help="views shared by consecutive windows")
-    ap.add_argument("--calls", type=int, default=32)
+    ap.add_argument("--calls", type=int, default=16)
+    ap.add_argument("--cameras", default="head", choices=("head", "rays"),
+                    help="head: the camera head's pose_enc; rays: cameras fitted to the predicted rays, weighted by depth "
+                         "confidence (the repo's eval/offline.py protocol)")
     ap.add_argument("--precision", default="auto", choices=("auto", "fp16", "bf16", "fp32"))
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -103,7 +108,7 @@ def main():
     K = np.zeros((n, 3, 3))
     depth = conf = None
     prev = None                                          # (a, b, aligned c2w of the previous window)
-    log, t0 = [], time.time()
+    log, raw, t0 = [], [], time.time()
     torch.cuda.reset_peak_memory_stats()
     for k, (wa, wb) in enumerate(wins):
         tw = time.time()
@@ -113,8 +118,12 @@ def main():
             z = model.solve(ctx, a.calls)
             pred = model.decode(z, ctx)
         hw = tuple(pred["depth"].shape[1:3])
-        cw, Kw = cameras_from_pose_enc(pred["pose_enc"], hw)
-        cw, Kw = cw.numpy().astype(np.float64), Kw.numpy().astype(np.float64)
+        if a.cameras == "rays":
+            cw, Kw = cameras_from_rays(pred["rays"], pred["depth_conf"])
+        else:
+            cw, Kw = cameras_from_pose_enc(pred["pose_enc"], hw)
+        cw = cw.detach().float().cpu().numpy().astype(np.float64)
+        Kw = Kw.detach().float().cpu().numpy().astype(np.float64)
         dw = pred["depth"][..., 0].float().cpu().numpy()
         fw = pred["depth_conf"].float().cpu().numpy()
         del pred, z, ctx
@@ -135,6 +144,7 @@ def main():
             s, R, t = sim3_from_cameras(cw[[i - wa for i in ov]], pc2w[[i - pa for i in ov]])
             keep_from = (wa + pb) // 2                    # the earlier half of the overlap stays with the previous window
         aligned = apply_sim3(cw, s, R, t)
+        raw.append(dict(a=wa, b=wb, c2w=cw, s=s, R=R, t=t))     # for the drift analysis (windows.npz); no effect here
         sl = slice(keep_from, wb)
         c2w[sl] = aligned[keep_from - wa:]
         K[sl] = Kw[keep_from - wa:]
@@ -143,8 +153,10 @@ def main():
         prev = (wa, wb, aligned)
 
         el = time.time() - tw
-        log.append(dict(window=k, frames=[ids[wa], ids[wb - 1]], views=wb - wa, scale_to_previous=round(s, 4),
-                        seconds=round(el, 1)))
+        # s maps this window into the already-placed map, so it is its scale relative to the FIRST window (not to the
+        # previous one); the change at this join is s_k / s_(k-1)
+        log.append(dict(window=k, frames=[ids[wa], ids[wb - 1]], views=wb - wa, scale_to_map=round(s, 5),
+                        scale_join=round(s / raw[-2]["s"], 5) if k else 1.0, seconds=round(el, 1)))
         done = time.time() - t0
         print(f"  window {k + 1}/{len(wins)}: frames {ids[wa]}-{ids[wb - 1]} ({wb - wa} views) {el:.0f} s, "
               f"scale {s:.3f} | elapsed {done / 60:.1f} min, ETA {done / (k + 1) * (len(wins) - k - 1) / 60:.1f} min")
@@ -154,8 +166,13 @@ def main():
     np.savez(f"{a.out}/solve.npz", c2w=c2w.astype(np.float32), K=K.astype(np.float32), depth=depth,
              depth_conf=conf, names=np.array(names))
     write_kitti_poses(f"{a.out}/poses.txt", c2w)
+    # each window's raw solve (before joining) and its join transform, for the scale-drift analysis
+    np.savez(f"{a.out}/windows.npz", ids=np.array(ids), a=np.array([w["a"] for w in raw]),
+             b=np.array([w["b"] for w in raw]), c2w=np.concatenate([w["c2w"] for w in raw]).astype(np.float64),
+             s=np.array([w["s"] for w in raw]), R=np.stack([w["R"] for w in raw]), t=np.stack([w["t"] for w in raw]))
     out = dict(seq=a.seq, frames=n, first=ids[0], last=ids[-1], stride=a.stride, window=a.window,
-               overlap=a.overlap, calls=a.calls, precision=precision, seconds=round(time.time() - t0, 1),
+               overlap=a.overlap, calls=a.calls, cameras=a.cameras, precision=precision,
+               seconds=round(time.time() - t0, 1),
                peak_gpu_gb=round(torch.cuda.max_memory_allocated() / 2 ** 30, 2), windows=log)
     gt_path = os.path.join(a.kitti, "poses", f"{a.seq}.txt")
     if os.path.isfile(gt_path):

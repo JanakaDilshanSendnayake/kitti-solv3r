@@ -32,25 +32,30 @@ python kitti/offline_windowed.py --kitti data/kitti/dataset --seq 04 --out outpu
 python kitti/package_site.py outputs/kitti/seq04/solve.npz --frames data/kitti/dataset/sequences/04/image_2 --site site --sky-mask
 ```
 
-## Why 32-view windows
+## Settings (chosen on a dev clip; see [PROTOCOL.md](PROTOCOL.md))
 
-On frames 0–299 of sequence 00 (every 2nd frame, RTX 2070 Max-Q, fp16):
+All settings were chosen on one dev clip, sequence 00 frames 0–299, every 2nd frame (150 views), and then frozen. Same
+frames for every row (RTX 2070 Max-Q, fp16):
 
 | Setting | Translation drift | Rotation drift | ATE | Time |
 |---|---|---|---|---|
-| Streaming S4 (`run_kitti.py`) | 6.98 % | 7.14 °/100 m | 3.85 m | 47 s |
-| Streaming L8 | 5.18 % | 5.97 °/100 m | 3.53 m | 4 min |
-| Offline, 150 views at once | 4.47 % | 4.96 °/100 m | 2.44 m | 108 s |
-| Offline windows of 60 / overlap 20 | 3.53 % | 3.79 °/100 m | 1.67 m | 38 s |
-| **Offline windows of 32 / overlap 12** | **3.18 %** | **3.48 °/100 m** | **1.00 m** | **28 s** |
-| Offline windows of 16 / overlap 6 | 4.85 % | 3.28 °/100 m | 1.83 m | 31 s |
+| Streaming S4, on arrival / refined | 8.93 / 8.76 % | 7.13 / 7.41 °/100 m | 4.52 / 4.34 m | 260 ms/frame |
+| Streaming L8, on arrival / refined | 5.11 / 5.42 % | 5.48 / 6.12 °/100 m | 3.18 / 3.38 m | 936 ms/frame |
+| Offline, 150 views at once (32 calls) | 4.47 % | 4.96 °/100 m | 2.44 m | 108 s |
+| Offline windows of 60 / overlap 20 (32 calls) | 3.53 % | 3.79 °/100 m | 1.67 m | 38 s |
+| Offline windows of 32 / overlap 12 (32 calls) | 3.18 % | 3.48 °/100 m | 1.00 m | 27 s |
+| **Offline windows of 32 / overlap 12, 16 calls (frozen)** | **3.00 %** | **3.44 °/100 m** | **0.96 m** | **19 s** |
+| Offline windows of 16 / overlap 6 (32 calls) | 4.85 % | 3.28 °/100 m | 1.83 m | 31 s |
 
-fp16 and fp32 agree to within 0.3 % on these scores. Solv3R was trained on 4–64 views per solve; windows inside that
-range beat one large solve.
+fp16 and fp32 agree to within 0.3 % on these scores. Windows of 24–32 views did best; 48–64 views did worse for reasons
+not established, and 150 views is beyond the 64-view maximum of Solv3R's training solves. The clip is short (230 m), so
+differences of a few tenths of a percent are near the noise; PROTOCOL.md gives the bootstrap intervals.
 
-## Results on full sequences
+## Results on full sequences (preliminary)
 
-Left colour camera, every 2nd frame, 32-view windows, one Sim(3) alignment per sequence, no loop closure:
+*These runs used 32 solver calls, before the settings were frozen; the benchmark on all eleven sequences 00–10 with
+the frozen settings replaces this table.* Left colour camera, every 2nd frame, 32-view windows, one Sim(3) alignment
+per sequence, no loop closure:
 
 | Sequence | Route | Translation drift | Rotation drift | ATE | Main error source |
 |---|---|---|---|---|---|

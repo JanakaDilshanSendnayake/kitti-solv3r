@@ -98,6 +98,10 @@ def main():
     ap.add_argument("--sky-grow", type=int, default=2, help="with --sky-mask: grow the sky mask by this many pixels")
     ap.add_argument("--sky-model", default=None, help="with --sky-mask: path of skyseg.onnx (default: next to this "
                     "script, in the repository root or the working directory; downloaded only if none exists)")
+    ap.add_argument("--in-car-view", choices=("nearby", "whole"), default=None,
+                    help="what the viewer shows while in the car: 'nearby' frames only (for routes that revisit "
+                         "streets, which appear doubled without loop closure) or the 'whole' map (default; kept from "
+                         "the existing sequence list when not given)")
     ap.add_argument("--thumb-width", type=int, default=480)
     ap.add_argument("--title", default=None)
     a = ap.parse_args()
@@ -206,7 +210,10 @@ def main():
     out = final
     index_path = os.path.join(a.site, "data", "sequences.json")
     index = json.load(open(index_path)) if os.path.isfile(index_path) else []
+    old = next((e for e in index if e["seq"] == seq), {})
+    view = a.in_car_view or old.get("in_car_view")      # kept across re-packaging unless set again
     index = [e for e in index if e["seq"] != seq] + [dict(
+        **({"in_car_view": view} if view and view != "whole" else {}),
         seq=seq, title=meta["title"], frames=T, raw_frames=ids[-1] - ids[0] + 1, km=round(km, 2), points=total_pts,
         mb=round(size / 1e6, 1), scores=scores, preview=f"data/{seq}/frames/{ids[min(T - 1, T // 3)]:06d}.jpg")]
     index.sort(key=lambda e: e["seq"])
