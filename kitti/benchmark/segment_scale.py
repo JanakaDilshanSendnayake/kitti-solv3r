@@ -18,7 +18,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from run_kitti import read_kitti_poses, umeyama  # noqa: E402
+from common import read_kitti_poses, umeyama  # noqa: E402
 
 
 def segment_drift(est, gt, seg, min_move):

@@ -1,11 +1,11 @@
 """Build an interactive drive-through viewer (one self-contained .html) from a Solv3R result.
 
-Works with the offline result (out/.../solve.npz from offline_kitti.py --ply) and the streaming one
+Works with the offline result (out/.../solve.npz from offline_clip.py --ply) and the streaming one
 (out/.../stream.npz from reconstruct.py). Every point remembers which frame it came from, so the viewer can build the
 map as you drive. With KITTI ground truth the scene is aligned to it (Sim(3)), so distances and speeds are in metres.
 
-  python make_viewer.py out/offline_s2_c32/solve.npz --frames kitti/dataset/sequences/00/image_2
-  python make_viewer.py out/recon_s4/stream.npz      --frames kitti/dataset/sequences/00/image_2 --points 1500000
+  python kitti/extras/make_viewer.py out/offline_s2_c32/solve.npz --frames kitti/dataset/sequences/00/image_2
+  python kitti/extras/make_viewer.py out/recon_s4/stream.npz      --frames kitti/dataset/sequences/00/image_2 --points 1500000
 
 Writes <npz folder>/viewer.html (open it in Chrome / Edge / Firefox; three.js loads from a CDN, ~1 MB, once).
 """
@@ -22,9 +22,8 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from offline_windowed import sim3_from_cameras  # noqa: E402
-from run_kitti import read_kitti_poses  # noqa: E402
+sys.path.insert(0, os.path.dirname(HERE))
+from common import read_kitti_poses, sim3_from_cameras  # noqa: E402
 from solv3r import load_images  # noqa: E402
 from solv3r.viewer.pack import depth_edges  # noqa: E402
 

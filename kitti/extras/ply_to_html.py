@@ -1,7 +1,7 @@
 """Make a browser viewer (.html) from a saved Solv3R point cloud (.ply), with the camera path from the matching .npz.
 
-  python ply_to_html.py out/offline_s2_c32/solve.ply            # writes out/offline_s2_c32/solve.html
-  python ply_to_html.py out/offline_s2_c32/solve.ply --points 2000000
+  python kitti/extras/ply_to_html.py out/offline_s2_c32/solve.ply            # writes out/offline_s2_c32/solve.html
+  python kitti/extras/ply_to_html.py out/offline_s2_c32/solve.ply --points 2000000
 
 Uses the repo's solv3r.export.write_html (three.js is loaded from a CDN when the page opens, about 1 MB).
 """

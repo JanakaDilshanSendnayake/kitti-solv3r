@@ -4,32 +4,55 @@ Tools to run Solv3R on [KITTI odometry](https://www.cvlibs.net/datasets/kitti/ev
 8 GB laptop GPU, score the camera trajectories against the ground truth, and build an interactive drive-through
 viewer of the reconstructions.
 
-**Live viewer:** `https://janakadilshansendnayake.github.io/kitti-solv3r/` (the `gh-pages` branch of this fork)
+**Live viewer and benchmark:** `https://janakadilshansendnayake.github.io/kitti-solv3r/` (the `gh-pages` branch of this
+fork)
 
 Everything here runs from the repository root after `pip install -e .`, with a CUDA build of PyTorch.
 
-## What is added
+## Layout
+
+```
+kitti/
+├── download.py        download only the frames needed
+├── offline.py         offline Solv3R over a whole sequence (the main method)
+├── streaming.py       streaming Solv3R (the baseline)
+├── common.py          shared: fp16 switch, KITTI pose files, Sim(3) alignment, KITTI scores, plots
+├── PROTOCOL.md        the frozen benchmark protocol
+├── site/package.py    builds the hosted viewer's data from a reconstruction
+├── benchmark/         analyses and the results page
+├── scripts/           PowerShell batch runs
+└── extras/            early single-result tools
+```
 
 | File | What it does |
 |---|---|
-| `kitti_seq.py` | Downloads only the frames you need (one sequence, one camera, every n-th frame) from KITTI's 65 GB colour zip, using HTTP range requests on the zip's index. Sequence 00, left camera, every 2nd frame: 1.8 GB instead of 65 GB. |
-| `run_kitti.py` | Streaming Solv3R on a KITTI sequence with KITTI-format poses and scores (ATE, KITTI translation / rotation drift after Sim(3) alignment). Switches Solv3R's bf16 autocast to **fp16 on pre-Ampere GPUs** (RTX 20xx, T4), where bf16 is emulated and its attention falls back to a kernel whose memory grows with the square of the tokens. |
-| `offline_windowed.py` | Offline Solv3R over a whole sequence: overlapping windows of 32 views (12 shared), each solved together, chained by the similarity transform that best matches their shared cameras (rotations averaged, then scale and translation from the camera centres). |
-| `offline_kitti.py` | Offline Solv3R on one clip, all views solved together (used to compare settings). |
-| `package_site.py` | Turns a reconstruction into the viewer's data: chunked point files, an overview cloud, camera images, `meta.json`. Optional sky removal with the repo's sky segmentation. |
-| `run_all.ps1` | Runs `offline_windowed.py` and `package_site.py` over several sequences. |
-| `reconstruct.py` | Runs `examples/streaming.py` with the fp16 switch (point cloud + the repo's stream viewer). |
-| `make_viewer.py`, `viewer/drive_viewer.html` | A single-file drive-through viewer for one result (the hosted site is the multi-sequence version). |
-| `ply_to_html.py` | A browser viewer for any `.ply` from the repo's tools. |
+| `download.py` | Downloads only the frames you need (one sequence, one camera, every n-th frame) from KITTI's 65 GB colour zip, using HTTP range requests on the zip's index. Sequence 00, left camera, every 2nd frame: 1.8 GB instead of 65 GB. |
+| `offline.py` | Offline Solv3R over a whole sequence: overlapping windows of 32 views (12 shared), each solved together, chained by the similarity transform that best matches their shared cameras (rotations averaged, then scale and translation from the camera centres). Writes poses, scores, depth (`solve.npz`) and the window joins (`windows.npz`). |
+| `streaming.py` | Streaming Solv3R with KITTI-format poses and scores. `--depth` also saves the depth maps. |
+| `common.py` | Switches Solv3R's bf16 autocast to **fp16 on pre-Ampere GPUs** (RTX 20xx, T4), where bf16 is emulated and its attention falls back to a kernel whose memory grows with the square of the tokens. Also KITTI pose files, Sim(3) alignment (Umeyama, and rotation-averaged from cameras) and the scores: ATE and the KITTI devkit's translation / rotation drift over 100–800 m. |
+| `site/package.py` | Turns a reconstruction into the viewer's data: chunked point files, an overview cloud, camera images, `meta.json`. Optional sky removal with the repo's sky segmentation. |
+| `benchmark/drift.py` | Per-window accuracy, scale drift along the chained map, per-join scale error, height error. |
+| `benchmark/segment_scale.py` | Scale drift of offline and streaming measured the same way, on 32-frame segments. |
+| `benchmark/depth_lidar.py` | Depth against the Velodyne scans projected into the left colour camera. |
+| `benchmark/dev_noise.py` | Paired bootstrap intervals for settings compared on the dev clip. |
+| `benchmark/tables.py`, `benchmark/build_results_page.py` | Markdown tables and the site's benchmark page. |
+| `benchmark/check_depth_convention.py`, `benchmark/lidar_overlay.py` | Checks: Solv3R's depth is z-depth; the LiDAR projection lines up with the image. |
+| `scripts/overnight.ps1` | Downloads missing sequences, runs offline and streaming on them, redoes the analyses and the page. |
+| `scripts/ablations.ps1` | The ablations: joins fitted on the middle of the overlap only, and 32 solver calls instead of 16. |
+| `scripts/run_all.ps1` | `offline.py` and `site/package.py` over several sequences. |
+| `extras/offline_clip.py` | Offline Solv3R on one clip, all views solved together (used to compare settings). |
+| `extras/reconstruct.py` | Runs `examples/streaming.py` with the fp16 switch (point cloud + the repo's stream viewer). |
+| `extras/make_viewer.py`, `extras/viewer/drive_viewer.html` | A single-file drive-through viewer for one result (the hosted site is the multi-sequence version). |
+| `extras/ply_to_html.py` | A browser viewer for any `.ply` from the repo's tools. |
 
 ## Quick start (sequence 04, 0.11 GB download)
 
 ```
-python kitti/kitti_seq.py 04 --stride 2 --out data/kitti            # left colour camera, every 2nd frame
+python kitti/download.py 04 --stride 2 --out data/kitti            # left colour camera, every 2nd frame
 # ground truth: https://s3.eu-central-1.amazonaws.com/avg-kitti/data_odometry_poses.zip (1.3 MB),
 # unzipped into data/kitti so that data/kitti/dataset/poses/04.txt exists
-python kitti/offline_windowed.py --kitti data/kitti/dataset --seq 04 --out outputs/kitti/seq04
-python kitti/package_site.py outputs/kitti/seq04/solve.npz --frames data/kitti/dataset/sequences/04/image_2 --site site --sky-mask
+python kitti/offline.py --kitti data/kitti/dataset --seq 04 --out outputs/kitti/seq04
+python kitti/site/package.py outputs/kitti/seq04/solve.npz --frames data/kitti/dataset/sequences/04/image_2 --site site --sky-mask
 ```
 
 ## Settings (chosen on a dev clip; see [PROTOCOL.md](PROTOCOL.md))
@@ -51,24 +74,38 @@ fp16 and fp32 agree to within 0.3 % on these scores. Windows of 24–32 views di
 not established, and 150 views is beyond the 64-view maximum of Solv3R's training solves. The clip is short (230 m), so
 differences of a few tenths of a percent are near the noise; PROTOCOL.md gives the bootstrap intervals.
 
-## Results on full sequences (preliminary)
+## Results on all eleven sequences (frozen protocol)
 
-*These runs used 32 solver calls, before the settings were frozen; the benchmark on all eleven sequences 00–10 with
-the frozen settings replaces this table.* Left colour camera, every 2nd frame, 32-view windows, one Sim(3) alignment
-per sequence, no loop closure:
+Left colour camera, every 2nd frame, 32-view windows, 16 solver calls, one Sim(3) alignment per sequence, no loop
+closure. Streaming is Solv3R's L8 setting on the same frames (refined poses). The full benchmark (drift, depth against
+LiDAR, comparison with published results, ablations) is on the site's benchmark page.
 
-| Sequence | Route | Translation drift | Rotation drift | ATE | Main error source |
-|---|---|---|---|---|---|
-| 04 | 0.39 km, straight | 1.89 % | 0.26 °/100 m | 1.6 m | – |
-| 07 | 0.69 km, loop | 4.45 % | 2.08 °/100 m | 7.3 m | loop does not close (~15–20 m) |
-| 03 | 0.56 km, winding | 6.55 % | 0.81 °/100 m | 7.5 m | scale drift |
-| 06 | 1.23 km, out and back | 6.64 % | 1.59 °/100 m | 18.0 m | ~7° heading error at each U-turn |
-| 00 | 3.72 km, many loops | 11.63 % | 1.54 °/100 m | 62.7 m | scale shrinks ~4×, heading drift |
-| 01 | 2.45 km, highway | 14.34 % | 0.78 °/100 m | 55.8 m | scale drift (fast, distant scenery) |
+| Sequence | Translation drift | Rotation drift | ATE | Streaming translation drift |
+|---|---|---|---|---|
+| 00 | 21.13 % | 1.61 °/100 m | 89.5 m | 44.74 % |
+| 01 | 9.80 % | 0.80 °/100 m | 35.1 m | 82.42 % |
+| 02 | 9.94 % | 1.82 °/100 m | 80.2 m | 50.98 % |
+| 03 | 5.39 % | 0.76 °/100 m | 5.7 m | 8.09 % |
+| 04 | 2.27 % | 0.37 °/100 m | 1.9 m | 3.37 % |
+| 05 | 9.60 % | 1.67 °/100 m | 38.1 m | 30.43 % |
+| 06 | 6.17 % | 1.44 °/100 m | 17.0 m | 13.17 % |
+| 07 | 9.52 % | 2.27 °/100 m | 16.8 m | 23.93 % |
+| 08 | 7.21 % | 1.82 °/100 m | 39.3 m | 45.55 % |
+| 09 | 14.72 % | 2.56 °/100 m | 70.6 m | 47.42 % |
+| 10 | 7.23 % | 1.93 °/100 m | 13.6 m | 32.76 % |
+| **Mean** | **9.36 %** | **1.55 °/100 m** | **37.1 m** | **34.81 %** |
 
-Rotation is consistently good; most of the error is the scale drift of a single camera, which grows with route length
-and speed. On sequence 06, more window overlap (16, 20) did not reduce the U-turn error (8.9–9.2 %): it comes from
-solving the windows that contain a ~180° turn, not from the joins.
+Rotation is consistently good; most of the error is the scale drift of a single camera, which builds up across the
+window joins and grows with route length and speed.
+
+Reproduce (paths as on the author's machine; see `scripts/overnight.ps1` and `scripts/ablations.ps1` for the batch runs):
+
+```
+python kitti/offline.py --kitti KITTI/dataset --seq 04 --out outputs/bench/offline/seq04
+python kitti/streaming.py --kitti KITTI/dataset --seq 04 --stride 2 --config L8 --out outputs/bench/stream/seq04
+python kitti/benchmark/drift.py --kitti KITTI/dataset --runs outputs/bench/offline --out outputs/bench/drift
+python kitti/benchmark/build_results_page.py --bench outputs/bench --kitti KITTI/dataset --site site
+```
 
 ## Data and licences
 

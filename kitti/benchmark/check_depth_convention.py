@@ -14,7 +14,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from run_kitti import set_precision  # noqa: E402
+from common import set_precision  # noqa: E402
 from solv3r import Solv3R, cameras_from_rays, list_images, load_images  # noqa: E402
 
 

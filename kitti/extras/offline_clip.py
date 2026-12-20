@@ -1,8 +1,8 @@
 """Offline Solv3R on a KITTI clip: all chosen frames are solved TOGETHER (every frame sees every other), instead of
-streaming them one at a time. Same fp16 switch, pose format and scores as run_kitti.py, so the numbers compare.
+streaming them one at a time. Same fp16 switch, pose format and scores as streaming.py, so the numbers compare.
 
-  python offline_kitti.py --kitti kitti/dataset --seq 00 --count 300 --out out/offline300
-  python offline_kitti.py --kitti kitti/dataset --seq 00 --count 300 --stride 5 --out out/offline60   # 60 keyframes
+  python kitti/extras/offline_clip.py --kitti kitti/dataset --seq 00 --count 300 --out out/offline300
+  python kitti/extras/offline_clip.py --kitti kitti/dataset --seq 00 --count 300 --stride 5 --out out/offline60   # 60 keyframes
 
 Cost grows with the SQUARE of the number of frames (global attention), memory roughly linearly. The model was trained
 on 4-64 views at once; more than that is outside its training range (it may or may not still help: measure).
@@ -20,8 +20,8 @@ import numpy as np
 import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from run_kitti import plot, read_kitti_poses, score, set_precision, write_kitti_poses  # noqa: E402
+sys.path.insert(0, os.path.dirname(HERE))
+from common import plot, read_kitti_poses, score, set_precision, write_kitti_poses  # noqa: E402
 from solv3r import Solv3R, cameras_from_pose_enc, list_images, load_images  # noqa: E402
 
 

@@ -12,7 +12,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from run_kitti import read_kitti_poses  # noqa: E402
+from common import read_kitti_poses  # noqa: E402
 
 LOOPS = {"00": "yes", "01": "no", "02": "yes", "03": "no", "04": "no", "05": "yes", "06": "yes", "07": "yes",
          "08": "yes", "09": "yes", "10": "no"}

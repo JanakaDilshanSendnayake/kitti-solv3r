@@ -1,8 +1,8 @@
 """Package one sequence's Solv3R result for the hosted viewer: <site>/data/<seq>/ and <site>/data/sequences.json.
 
-  python package_site.py out/seq00/solve.npz --frames kitti/dataset/sequences/00/image_2 --site ../kitti-solv3r
+  python kitti/site/package.py out/seq00/solve.npz --frames kitti/dataset/sequences/00/image_2 --site ../kitti-solv3r
 
-Input: solve.npz from offline_windowed.py (or offline_kitti.py --ply; stream.npz from reconstruct.py also works), and
+Input: solve.npz from offline.py (or offline_clip.py --ply; stream.npz from reconstruct.py also works), and
 the frames it names. With KITTI ground truth the scene is aligned to it (Sim(3)), so the viewer shows metres.
 
 Output, per sequence:
@@ -10,8 +10,9 @@ Output, per sequence:
   overview.bin     a light sample of the whole route (first view, orbit and top views)
   chunks/cNNN.bin  the full-density points, --chunk-frames solved frames per file
   frames/NNNNNN.jpg  the camera image of each solved frame
-Point files: n x 3 uint16 positions (quantised to the file's box, in meta), then n x 3 uint8 colours, then n uint16
-frame indices (into the sequence's solved frames). Little-endian, no header.
+Point files: n x 3 uint16 positions (quantised to the file's box, in meta), then n x 3 uint8 colours. Little-endian,
+no header. The points are grouped by frame; meta gives each file's runs [[frame, count], ...] (frame = index into the
+sequence's solved frames).
 """
 import argparse
 import json
@@ -25,9 +26,8 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from offline_windowed import sim3_from_cameras  # noqa: E402
-from run_kitti import read_kitti_poses  # noqa: E402
+sys.path.insert(0, os.path.dirname(HERE))
+from common import read_kitti_poses, sim3_from_cameras  # noqa: E402
 from solv3r import load_images  # noqa: E402
 from solv3r.viewer.pack import depth_edges  # noqa: E402
 
@@ -38,14 +38,15 @@ _SKY = {}
 
 
 def find_sky_model(path):
-    """The sky model to use: --sky-model if given, else skyseg.onnx next to this script, in the repository root or the
-    working directory, whichever exists (the network is 176 MB: never download a second copy)."""
+    """The sky model to use: --sky-model if given, else skyseg.onnx in kitti/, in the repository root or the working
+    directory, whichever exists (the network is 176 MB: never download a second copy)."""
     if path:
         return path
-    for c in (os.path.join(HERE, "skyseg.onnx"), os.path.join(os.path.dirname(HERE), "skyseg.onnx"), "skyseg.onnx"):
+    kitti = os.path.dirname(HERE)
+    for c in (os.path.join(kitti, "skyseg.onnx"), os.path.join(os.path.dirname(kitti), "skyseg.onnx"), "skyseg.onnx"):
         if os.path.isfile(c):
             return c
-    return os.path.join(HERE, "skyseg.onnx")             # not found anywhere: downloaded here on first use
+    return os.path.join(kitti, "skyseg.onnx")            # not found anywhere: downloaded to kitti/ on first use
 
 
 def sky_masks(images, grow, model):
@@ -72,13 +73,18 @@ def save_thumb(src, dst, width):
 
 
 def write_points(path, P, C, F):
+    """Positions and colours to the file; the frame of each point goes to meta as runs [[frame, count], ...] (the
+    points are written frame by frame, so a per-point frame index would be 2 bytes of every 11 spent on nothing)."""
+    F = np.asarray(F)
+    assert (np.diff(F.astype(np.int64)) >= 0).all(), "points must be grouped by frame"
     lo, hi = P.min(0), P.max(0)
     Q = np.round((P - lo) / np.maximum(hi - lo, 1e-9) * 65535).astype("<u2")
     with open(path, "wb") as f:
         f.write(Q.tobytes())
         f.write(np.ascontiguousarray(C, np.uint8).tobytes())
-        f.write(np.ascontiguousarray(F, "<u2").tobytes())
-    return dict(n=int(len(P)), lo=lo.round(3).tolist(), hi=hi.round(3).tolist(), bytes=os.path.getsize(path))
+    fr, cnt = np.unique(F, return_counts=True)
+    return dict(n=int(len(P)), lo=lo.round(3).tolist(), hi=hi.round(3).tolist(), bytes=os.path.getsize(path),
+                runs=[[int(a), int(b)] for a, b in zip(fr, cnt)])
 
 
 def main():
@@ -96,8 +102,8 @@ def main():
     ap.add_argument("--sky-mask", action="store_true", help="leave the sky out with a sky segmentation network "
                     "(176 MB download on first use; removes the sky-coloured fringe along roofs and treetops)")
     ap.add_argument("--sky-grow", type=int, default=2, help="with --sky-mask: grow the sky mask by this many pixels")
-    ap.add_argument("--sky-model", default=None, help="with --sky-mask: path of skyseg.onnx (default: next to this "
-                    "script, in the repository root or the working directory; downloaded only if none exists)")
+    ap.add_argument("--sky-model", default=None, help="with --sky-mask: path of skyseg.onnx (default: in kitti/, "
+                    "the repository root or the working directory; downloaded only if none exists)")
     ap.add_argument("--in-car-view", choices=("nearby", "whole"), default=None,
                     help="what the viewer shows while in the car: 'nearby' frames only (for routes that revisit "
                          "streets, which appear doubled without loop closure) or the 'whole' map (default; kept from "

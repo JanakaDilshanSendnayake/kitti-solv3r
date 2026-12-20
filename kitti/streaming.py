@@ -11,8 +11,8 @@ Why this script instead of examples/streaming.py:
 
 After `pip install -e .` in the repository root, run from the repository root:
 
-  python kitti/run_kitti.py --kitti /path/to/kitti/dataset --seq 00 --out outputs/kitti00 --max-frames 300   # quick test
-  python kitti/run_kitti.py --kitti /path/to/kitti/dataset --seq 00 --out outputs/kitti00                    # full sequence
+  python kitti/streaming.py --kitti /path/to/kitti/dataset --seq 00 --out outputs/kitti00 --max-frames 300   # quick test
+  python kitti/streaming.py --kitti /path/to/kitti/dataset --seq 00 --out outputs/kitti00                    # full sequence
 
 KITTI odometry layout expected (the official "data_odometry_color" + "data_odometry_poses" downloads):
   <kitti>/sequences/00/image_2/000000.png ...   left colour camera (or image_0/ from the greyscale download; see --cam)
@@ -26,7 +26,6 @@ Outputs in --out:
   depth.npz           depth on arrival at the model resolution (only with --depth)
 """
 import argparse
-import contextlib
 import dataclasses
 import json
 import os
@@ -37,124 +36,12 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import solv3r.model as solv3r_model  # noqa: E402
-import solv3r.streaming as solv3r_streaming  # noqa: E402
+from common import plot, read_kitti_poses, score, set_precision, write_kitti_poses  # noqa: E402,F401
 from solv3r import PRESETS, Solv3R, StreamingSolver, list_images, load_images  # noqa: E402
-
-
-# ---------------------------------------------------------------------- precision
-def set_precision(mode, device):
-    """Replaces Solv3R's bf16 autocast with the chosen precision. Returns the precision used."""
-    cuda = device.type == "cuda"
-    if mode == "auto":
-        mode = ("bf16" if torch.cuda.get_device_capability(device)[0] >= 8 else "fp16") if cuda else "fp32"
-    if mode in ("bf16", "fp16") and not cuda:
-        print(f"[precision] {mode} needs a CUDA GPU; using fp32 on the CPU")
-        mode = "fp32"
-    if mode == "bf16" and torch.cuda.get_device_capability(device)[0] < 8:
-        print("[precision] WARNING: bf16 on a GPU older than Ampere is emulated and its attention needs memory that grows "
-              "with the square of the tokens; expect it to be slow and to run out of memory. Use --precision fp16.")
-    if mode == "fp32":
-        def autocast():
-            return contextlib.nullcontext()
-    else:
-        dtype = torch.bfloat16 if mode == "bf16" else torch.float16
-
-        def autocast():
-            return torch.autocast("cuda", dtype=dtype, cache_enabled=False)
-    if mode == "fp16":                                   # keep fp16 matmul reductions in fp32 (fewer overflows)
-        torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
-    solv3r_model.autocast = autocast                     # model.encode / step / decode look this name up at call time
-    solv3r_streaming.autocast = autocast                 # streaming.py imported its own reference
-    return mode
 
 
 def load_model(checkpoint, device):
     return Solv3R.from_pretrained(checkpoint, device=device)
-
-
-# ---------------------------------------------------------------------- scores
-def umeyama(src, dst):
-    """Similarity (s, R, t) minimising |dst - (s R src + t)|^2 over points src, dst (N, 3)."""
-    mu_s, mu_d = src.mean(0), dst.mean(0)
-    xs, xd = src - mu_s, dst - mu_d
-    cov = xd.T @ xs / len(src)
-    U, D, Vt = np.linalg.svd(cov)
-    S = np.eye(3)
-    if np.linalg.det(U) * np.linalg.det(Vt) < 0:
-        S[2, 2] = -1
-    R = U @ S @ Vt
-    var = (xs ** 2).sum() / len(src)
-    s = float(np.trace(np.diag(D) @ S) / var) if var > 0 else 1.0
-    return s, R, mu_d - s * R @ mu_s
-
-
-def align_sim3(pred, gt):
-    """pred, gt (N, 4, 4) camera-to-world -> pred in the ground-truth frame and scale, and the scale."""
-    s, R, t = umeyama(pred[:, :3, 3], gt[:, :3, 3])
-    out = pred.copy()
-    out[:, :3, :3] = R[None] @ pred[:, :3, :3]
-    out[:, :3, 3] = s * pred[:, :3, 3] @ R.T + t
-    return out, s
-
-
-def kitti_relative_errors(pred, gt, step=10, lengths=(100, 200, 300, 400, 500, 600, 700, 800)):
-    """KITTI odometry devkit metric: mean translation error (%) and rotation error (deg / 100 m) over all sub-sequences
-    of 100..800 m, starting every `step` frames. pred and gt (N, 4, 4), pred already scale-aligned."""
-    d = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(gt[:, :3, 3], axis=0), axis=1))])
-    t_err, r_err = [], []
-    for first in range(0, len(gt), step):
-        for L in lengths:
-            last = int(np.searchsorted(d, d[first] + L, side="right"))
-            if last >= len(gt):
-                continue
-            dg = np.linalg.inv(gt[first]) @ gt[last]
-            dp = np.linalg.inv(pred[first]) @ pred[last]
-            e = np.linalg.inv(dp) @ dg
-            r_err.append(np.arccos(np.clip(0.5 * (np.trace(e[:3, :3]) - 1), -1, 1)) / L)
-            t_err.append(np.linalg.norm(e[:3, 3]) / L)
-    if not t_err:
-        return None, None                               # trajectory shorter than 100 m
-    return 100 * float(np.mean(t_err)), 100 * float(np.degrees(np.mean(r_err)))
-
-
-def score(pred, gt, step):
-    aligned, s = align_sim3(pred, gt)
-    ate = float(np.sqrt(((aligned[:, :3, 3] - gt[:, :3, 3]) ** 2).sum(1).mean()))
-    t_rel, r_rel = kitti_relative_errors(aligned, gt, step=step)
-    return dict(ate_m=ate, t_rel_percent=t_rel, r_rel_deg_per_100m=r_rel, sim3_scale=s), aligned
-
-
-def read_kitti_poses(path):
-    rows = np.loadtxt(path).reshape(-1, 3, 4)
-    out = np.tile(np.eye(4), (len(rows), 1, 1))
-    out[:, :3, :4] = rows
-    return out
-
-
-def write_kitti_poses(path, c2w):
-    np.savetxt(path, c2w[:, :3, :4].reshape(-1, 12), fmt="%.6e")
-
-
-def plot(path, gt, preds, title):
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-    except ImportError:
-        return False
-    fig, ax = plt.subplots(figsize=(7, 7))
-    ax.plot(gt[:, 0, 3], gt[:, 2, 3], "k-", lw=1.5, label="ground truth")
-    for name, p in preds.items():
-        ax.plot(p[:, 0, 3], p[:, 2, 3], lw=1, label=name)
-    ax.set_aspect("equal")
-    ax.set_xlabel("x (m)")
-    ax.set_ylabel("z (m)")
-    ax.set_title(title)
-    ax.legend()
-    fig.savefig(path, dpi=130, bbox_inches="tight")
-    plt.close(fig)
-    return True
 
 
 # ---------------------------------------------------------------------- run
@@ -195,7 +82,7 @@ def main(argv=None):
         ap.error("give --kitti (with --seq) or --images")
     all_paths = list_images(folder)
     # --start / --stride / --max-frames count FRAME NUMBERS (000123.png -> 123), not positions in the folder: a folder
-    # downloaded with kitti_seq.py --stride 2 holds only even frames, and must give the same frames as offline_windowed.py
+    # downloaded with download.py --stride 2 holds only even frames, and must give the same frames as offline.py
     try:
         nums = [int(os.path.splitext(os.path.basename(p))[0]) for p in all_paths]
         idx = [i for i, f in enumerate(nums) if f >= a.start and (f - a.start) % a.stride == 0]

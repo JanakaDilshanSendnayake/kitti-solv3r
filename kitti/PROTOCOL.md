@@ -8,12 +8,12 @@ Every setting below was chosen on the **dev clip only**: KITTI odometry sequence
 | | |
 |---|---|
 | Camera | left colour, `image_2` |
-| Frames | every 2nd frame, starting at frame 0 (5 Hz); chosen by frame number, so a folder downloaded with `kitti_seq.py --stride 2` gives the same frames |
+| Frames | every 2nd frame, starting at frame 0 (5 Hz); chosen by frame number, so a folder downloaded with `download.py --stride 2` gives the same frames |
 | Resolution | Solv3R's default: long side 504 px (154 × 504 for KITTI) |
 | Precision | fp16 (RTX 2070 Max-Q, compute 7.5; fp16 vs fp32 within 0.3 % on the dev clip) |
 | Weights | released Solv3R weights (`jgkwak/solv3r`), no fine-tuning |
 
-## Offline (main results): `offline_windowed.py`
+## Offline (main results): `offline.py`
 
 | Setting | Value | How it was chosen (dev clip) |
 |---|---|---|
@@ -23,7 +23,7 @@ Every setting below was chosen on the **dev clip only**: KITTI odometry sequence
 | Cameras | camera head (`pose_enc`) | vs cameras fitted to the rays (the repo's `eval/offline.py`): head 16 has lower ATE (−0.19 m, significant), rays 16 lower t_rel (−0.36 pp, interval includes 0). No clear winner; the head is kept because streaming also uses it (the offline vs streaming comparison then changes one thing), it is faster (19 s vs 26 s) and better on ATE |
 | Joins | Sim(3) from the shared cameras: rotations averaged, then scale and translation from the camera centres; each frame keeps the window it is most central in | not tuned |
 
-## Streaming (comparison): `run_kitti.py`
+## Streaming (comparison): `streaming.py`
 
 | Setting | Value | How it was chosen |
 |---|---|---|

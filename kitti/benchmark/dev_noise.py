@@ -17,7 +17,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from run_kitti import align_sim3, read_kitti_poses  # noqa: E402
+from common import align_sim3, read_kitti_poses  # noqa: E402
 
 
 def segments(gt, step, lengths=(100, 200, 300, 400, 500, 600, 700, 800)):

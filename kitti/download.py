@@ -8,11 +8,11 @@ and then download just those files' bytes with HTTP Range requests, in parallel.
 
 Usage:
     pip install remotezip requests
-    python kitti_seq.py 05 --list                 # dry run: show file count and size
-    python kitti_seq.py 05                         # left colour camera only (image_2)
-    python kitti_seq.py 05 --count 300             # only frames 0-299 (a quick test)
-    python kitti_seq.py 05 --cams image_2,image_3  # left + right colour
-    python kitti_seq.py 05 --out /path/to/kitti    # choose output folder
+    python kitti/download.py 05 --list                 # dry run: show file count and size
+    python kitti/download.py 05                         # left colour camera only (image_2)
+    python kitti/download.py 05 --count 300             # only frames 0-299 (a quick test)
+    python kitti/download.py 05 --cams image_2,image_3  # left + right colour
+    python kitti/download.py 05 --out /path/to/kitti    # choose output folder
 
 Output layout matches the official one:
     <out>/dataset/sequences/05/image_2/000000.png ...

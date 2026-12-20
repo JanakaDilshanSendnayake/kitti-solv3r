@@ -2,7 +2,7 @@
 
   python kitti/benchmark/drift.py --kitti ../kitti/dataset --runs outputs/bench/offline --out outputs/bench/drift
 
-Reads each run's windows.npz (raw window solves and their join transforms, from offline_windowed.py) and run.json.
+Reads each run's windows.npz (raw window solves and their join transforms, from offline.py) and run.json.
 Ground truth is used here for analysis only, never in the pipeline.
 
 Per window k (skipping windows where the camera moves < --min-move m, whose scale is undefined):
@@ -22,7 +22,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from run_kitti import align_sim3, read_kitti_poses, umeyama  # noqa: E402
+from common import align_sim3, read_kitti_poses, umeyama  # noqa: E402
 
 
 def window_fit(c2w, gt):

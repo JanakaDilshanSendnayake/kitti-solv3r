@@ -8,11 +8,11 @@ previous one by the similarity (rotation, translation, scale) that best matches 
 averaged over the overlap; scale and translation from the camera centres). Each frame keeps the solve of the window it
 sits most centrally in. Like any visual odometry without loop closure, the chain drifts over kilometres.
 
-  python offline_windowed.py --kitti kitti/dataset --seq 00 --out out/seq00
-  python offline_windowed.py --kitti kitti/dataset --seq 00 --count 300 --out out/test_win
+  python kitti/offline.py --kitti kitti/dataset --seq 00 --out out/seq00
+  python kitti/offline.py --kitti kitti/dataset --seq 00 --count 300 --out out/test_win
 
-Frames are picked by their number (every --stride-th from --start), so a folder downloaded with kitti_seq.py --stride 2
-works with the default --stride 2. Writes <out>/solve.npz (c2w, K, depth, depth_conf, names: as offline_kitti.py --ply),
+Frames are picked by their number (every --stride-th from --start), so a folder downloaded with download.py --stride 2
+works with the default --stride 2. Writes <out>/solve.npz (c2w, K, depth, depth_conf, names: as offline_clip.py --ply),
 poses.txt (KITTI format, in the first window's model scale), run.json (settings, windows, timing, scores) and
 trajectory.png.
 """
@@ -27,7 +27,7 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from run_kitti import plot, read_kitti_poses, score, set_precision, write_kitti_poses  # noqa: E402
+from common import apply_sim3, plot, read_kitti_poses, score, set_precision, sim3_from_cameras, write_kitti_poses  # noqa: E402
 from solv3r import Solv3R, cameras_from_pose_enc, cameras_from_rays, list_images, load_images  # noqa: E402
 
 
@@ -42,26 +42,6 @@ def windows(n, size, overlap):
         if b == n:
             return out
         a += size - overlap
-
-
-def sim3_from_cameras(c2w_local, c2w_global):
-    """(s, R, t) with global ~ s R local + t, from N >= 2 cameras seen in both: R averages the rotations (robust on
-    straight roads, where the camera centres are nearly collinear), s and t fit the centres."""
-    M = np.einsum("nij,nkj->ik", c2w_global[:, :3, :3], c2w_local[:, :3, :3])      # sum Rg Rl^T
-    U, _, Vt = np.linalg.svd(M)
-    R = U @ np.diag([1, 1, np.sign(np.linalg.det(U @ Vt))]) @ Vt
-    cl = c2w_local[:, :3, 3] @ R.T
-    cg = c2w_global[:, :3, 3]
-    dl, dg = cl - cl.mean(0), cg - cg.mean(0)
-    s = float((dl * dg).sum() / max((dl ** 2).sum(), 1e-12))
-    return s, R, cg.mean(0) - s * cl.mean(0)
-
-
-def apply_sim3(c2w, s, R, t):
-    out = c2w.copy()
-    out[:, :3, :3] = R[None] @ c2w[:, :3, :3]
-    out[:, :3, 3] = s * c2w[:, :3, 3] @ R.T + t
-    return out
 
 
 def main():
