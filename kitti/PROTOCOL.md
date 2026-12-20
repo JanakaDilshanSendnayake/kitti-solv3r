@@ -1,5 +1,7 @@
 # Benchmark protocol (frozen 2026-12-16, before any test-sequence run)
 
+**Live site:** https://janakadilshansendnayake.github.io/kitti-solv3r/ (3D viewer and [benchmark results](https://janakadilshansendnayake.github.io/kitti-solv3r/results.html))
+
 Every setting below was chosen on the **dev clip only**: KITTI odometry sequence 00, frames 0–299, every 2nd frame
 (150 views). Sequence 00 is still reported in full, with a footnote, because its first 300 frames are the dev clip.
 

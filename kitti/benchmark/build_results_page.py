@@ -312,7 +312,7 @@ def main():
         fig_overlay=figure(img_overlay, "LiDAR projected on a frame of sequence 07, Solv3R depth, and the error at LiDAR pixels",
                            "Projection check (sequence 07, frame 400). Blue edges: LiDAR–camera parallax at object boundaries, "
                            "kept in the scores."),
-        code="https://github.com/JanakaDilshanSendnayake/kitti-solv3r/tree/benchmark/kitti", today=date.today().isoformat(),
+        code="https://github.com/JanakaDilshanSendnayake/kitti-solv3r/tree/main/kitti", today=date.today().isoformat(),
     )
     with open(os.path.join(a.site, "results.html"), "w", encoding="utf-8") as fh:
         fh.write(page)
